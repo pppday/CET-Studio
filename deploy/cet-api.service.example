@@ -1,0 +1,14 @@
+[Unit]
+Description=CET Studio Cloud Sync API (FastAPI + SQLite WAL)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/cet-studio/backend
+EnvironmentFile=/opt/cet-studio/backend/.env
+ExecStart=/opt/cet-studio/backend/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8095 --workers 1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

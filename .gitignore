@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.env
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.mp4
+*.m4a
+*.mp3
+*.pdf
+*.gz
+.DS_Store
+Thumbs.db
