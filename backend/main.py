@@ -519,66 +519,79 @@ def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
     ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
     trans_sent = ""
     dict_pos = ""
+    is_short_word = (len(q_clean.split()) <= 2 and len(q_clean) <= 32)
 
-    # Engine 1: Google clients5 dict-chrome-ex (immune to gtx 429 rate limits)
+    # Engine 1 (Fastest ~0.18s): Google translate.googleapis.com gtx (returns both translation & word POS)
     try:
         u1 = (
-            "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=zh-CN&q="
-            + urllib.parse.quote(q_clean)
-        )
-        req1 = urllib.request.Request(u1, headers={"User-Agent": ua})
-        with urllib.request.urlopen(req1, timeout=4) as r1:
-            d1 = json.loads(r1.read().decode("utf-8"))
-            if isinstance(d1, list) and d1:
-                if isinstance(d1[0], str):
-                    trans_sent = "".join(str(x) for x in d1)
-                elif isinstance(d1[0], list):
-                    trans_sent = "".join(str(x[0]) for x in d1 if x)
-            elif isinstance(d1, dict):
-                sentences = d1.get("sentences") or []
-                trans_sent = "".join(s.get("trans", "") for s in sentences if isinstance(s, dict))
-    except Exception:
-        pass
-
-    # Engine 2: Youdao jsonapi_s (provides both sentence fanyi and word POS definitions)
-    try:
-        u2 = (
-            "https://dict.youdao.com/jsonapi_s?doctype=json&jsonversion=4&q="
-            + urllib.parse.quote(q_clean)
-        )
-        req2 = urllib.request.Request(u2, headers={"User-Agent": ua})
-        with urllib.request.urlopen(req2, timeout=4) as r2:
-            d2 = json.loads(r2.read().decode("utf-8"))
-            if not trans_sent and isinstance(d2.get("fanyi"), dict):
-                trans_sent = d2["fanyi"].get("tran") or ""
-            ec_words = ((d2.get("ec") or {}).get("word") or [])
-            if isinstance(ec_words, dict):
-                ec_words = [ec_words]
-            if ec_words and isinstance(ec_words[0], dict):
-                trs = ec_words[0].get("trs") or []
-                pos_list = []
-                for t_item in trs[:4]:
-                    if isinstance(t_item, dict) and t_item.get("tran"):
-                        pos_prefix = (t_item.get("pos") + " ") if t_item.get("pos") else ""
-                        pos_list.append(pos_prefix + t_item["tran"])
-                if pos_list:
-                    dict_pos = "；".join(pos_list)
-                    if not trans_sent:
-                        trans_sent = pos_list[0]
-    except Exception:
-        pass
-
-    # Engine 3: Google translate.googleapis.com fallback
-    if not trans_sent:
-        u3 = (
             "https://translate.googleapis.com/translate_a/single"
             "?client=gtx&sl=en&tl=zh-CN&dt=t&dt=bd&q="
             + urllib.parse.quote(q_clean)
         )
-        req3 = urllib.request.Request(u3, headers={"User-Agent": ua})
-        with urllib.request.urlopen(req3, timeout=4) as r3:
-            data = json.loads(r3.read().decode("utf-8"))
+        req1 = urllib.request.Request(u1, headers={"User-Agent": ua})
+        with urllib.request.urlopen(req1, timeout=2.5) as r1:
+            data = json.loads(r1.read().decode("utf-8"))
         trans_sent = "".join(x[0] for x in (data[0] or []) if x and x[0])
+        if is_short_word and len(data) > 1 and isinstance(data[1], list):
+            pos_parts = []
+            for block in data[1][:4]:
+                if isinstance(block, list) and len(block) >= 2 and isinstance(block[1], list):
+                    prefix = (str(block[0]) + ". ") if block[0] else ""
+                    pos_parts.append(prefix + "，".join(str(w) for w in block[1][:4]))
+            if pos_parts:
+                dict_pos = "；".join(pos_parts)
+    except Exception:
+        pass
+
+    # Engine 2 (Fallback): Google clients5 dict-chrome-ex (only if Engine 1 failed)
+    if not trans_sent:
+        try:
+            u2 = (
+                "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=zh-CN&q="
+                + urllib.parse.quote(q_clean)
+            )
+            req2 = urllib.request.Request(u2, headers={"User-Agent": ua})
+            with urllib.request.urlopen(req2, timeout=3.0) as r2:
+                d2 = json.loads(r2.read().decode("utf-8"))
+                if isinstance(d2, list) and d2:
+                    if isinstance(d2[0], str):
+                        trans_sent = "".join(str(x) for x in d2)
+                    elif isinstance(d2[0], list):
+                        trans_sent = "".join(str(x[0]) for x in d2 if x)
+                elif isinstance(d2, dict):
+                    sentences = d2.get("sentences") or []
+                    trans_sent = "".join(s.get("trans", "") for s in sentences if isinstance(s, dict))
+        except Exception:
+            pass
+
+    # Engine 3: Youdao jsonapi_s (ONLY when Google failed, OR short single word still missing POS definitions)
+    if (not trans_sent) or (is_short_word and not dict_pos):
+        try:
+            u3 = (
+                "https://dict.youdao.com/jsonapi_s?doctype=json&jsonversion=4&q="
+                + urllib.parse.quote(q_clean)
+            )
+            req3 = urllib.request.Request(u3, headers={"User-Agent": ua})
+            with urllib.request.urlopen(req3, timeout=2.5) as r3:
+                d3 = json.loads(r3.read().decode("utf-8"))
+                if not trans_sent and isinstance(d3.get("fanyi"), dict):
+                    trans_sent = d3["fanyi"].get("tran") or ""
+                ec_words = ((d3.get("ec") or {}).get("word") or [])
+                if isinstance(ec_words, dict):
+                    ec_words = [ec_words]
+                if ec_words and isinstance(ec_words[0], dict):
+                    trs = ec_words[0].get("trs") or []
+                    pos_list = []
+                    for t_item in trs[:4]:
+                        if isinstance(t_item, dict) and t_item.get("tran"):
+                            pos_prefix = (t_item.get("pos") + " ") if t_item.get("pos") else ""
+                            pos_list.append(pos_prefix + t_item["tran"])
+                    if pos_list:
+                        dict_pos = "；".join(pos_list)
+                        if not trans_sent:
+                            trans_sent = pos_list[0]
+        except Exception:
+            pass
 
     if not trans_sent:
         raise ValueError("All translation engines returned empty")
@@ -594,11 +607,12 @@ def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
 def translate_proxy(q: str = ""):
     q_clean = (q or "").strip()[:1200]
     if not q_clean:
-        return {"ok": False, "trans": "", "dict": ""}
+        return JSONResponse(content={"ok": False, "trans": "", "dict": ""}, headers={"Cache-Control": "no-store"})
     try:
-        return _cached_google_translate(q_clean)
+        res = _cached_google_translate(q_clean)
+        return JSONResponse(content=res, headers={"Cache-Control": "public, max-age=86400"})
     except Exception as e:
-        return {"ok": False, "trans": "", "dict": "", "error": str(e)}
+        return JSONResponse(content={"ok": False, "trans": "", "dict": "", "error": str(e)}, headers={"Cache-Control": "no-store"})
 
 
 _TTS_SEM: Optional[asyncio.Semaphore] = None

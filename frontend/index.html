@@ -6494,20 +6494,27 @@
             clearTimeout(_neighborPrefetchTimer);
             _neighborPrefetchTimer = null;
           }
-          if (!INDEX || !INDEX.length) return;
-          _neighborPrefetchTimer = setTimeout(function () {
-            _neighborPrefetchTimer = null;
-            if (state.pid !== pid || _activePaperLoads > 0) return;
-            var idx = -1;
-            for (var i = 0; i < INDEX.length; i++) {
-              if (INDEX[i].id === pid) { idx = i; break; }
-            }
-            if (idx === -1) return;
-            [-1, 1, 2, -2, 3].forEach(function (off) {
-              var nb = INDEX[idx + off];
-              if (nb && nb.id) prefetchPaper(nb.id, state.examType, false);
-            });
-          }, 650);
+          if (!INDEX || !INDEX.length || state.showLanding) return;
+          var runPrefetch = function () {
+            _neighborPrefetchTimer = setTimeout(function () {
+              _neighborPrefetchTimer = null;
+              if (state.showLanding || state.pid !== pid || _activePaperLoads > 0) return;
+              var idx = -1;
+              for (var i = 0; i < INDEX.length; i++) {
+                if (INDEX[i].id === pid) { idx = i; break; }
+              }
+              if (idx === -1) return;
+              [-1, 1].forEach(function (off) {
+                var nb = INDEX[idx + off];
+                if (nb && nb.id) prefetchPaper(nb.id, state.examType, false);
+              });
+            }, 1200);
+          };
+          if (document.readyState === "complete") {
+            runPrefetch();
+          } else {
+            window.addEventListener("load", runPrefetch, { once: true });
+          }
         }
 
         function metaOf(pid) {
@@ -6743,16 +6750,17 @@
           state.pendingSeek = targetStart;
           state.pendingPlay = !!autoPlay;
 
-          if (autoPlay) {
+          var isListeningActive = !state.showLanding && state.tab === "studio" && state.part === "listening";
+          if (autoPlay && isListeningActive) {
             setAudioBufferingUI(true);
             ensureAudioAttached("auto");
-          } else {
+          } else if (isListeningActive) {
             _audioWarmupTimer = setTimeout(function () {
               _audioWarmupTimer = null;
-              if (audioEl.dataset.targetAudioId === uniqueAudioKey) {
+              if (!state.showLanding && state.tab === "studio" && state.part === "listening" && audioEl.dataset.targetAudioId === uniqueAudioKey) {
                 ensureAudioAttached("metadata");
               }
-            }, 480);
+            }, 900);
           }
 
           var pill = document.getElementById("audioSourcePill");
@@ -7492,6 +7500,14 @@
           addBtn.textContent = already ? t("✓ 已在单词本", "✓ Saved") : t("+ 加入单词本", "+ Add to Vocab");
           addBtn.classList.toggle("added", already);
 
+          var breakdownHtml = phraseHits.length
+            ? '<div class="tp-phrases" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-hairline);">' + t("核心词拆解：", "Key words: ") +
+              phraseHits.slice(0, 5).map(function (p) {
+                return '<b>' + esc(p.word) + '</b> ' + esc(p.entry.t);
+              }).join(" · ") + '</div>'
+            : '';
+
+          var cachedTrans = window.__CET_TRANS_CACHE && window.__CET_TRANS_CACHE[clean];
           var meaningEl = document.getElementById("popMeaning");
           if (localHit) {
             document.getElementById("popSubTag").textContent =
@@ -7499,60 +7515,78 @@
             meaningEl.innerHTML =
               '<div style="font-weight:600;color:var(--text-primary);">' + esc(localHit.entry.t) + '</div>' +
               (localHit.entry.p ? '<div class="tp-phrases">' + t("搭配：", "Collocations: ") + esc(localHit.entry.p) + '</div>' : '');
+          } else if (cachedTrans && cachedTrans.trans) {
+            document.getElementById("popSubTag").textContent = isSingleWord ? t("词汇释义", "Definition") : t("已选 " + wordCount + " 个词 · 划句翻译", wordCount + " words · Translation");
+            state.curSelection.meaning = cachedTrans.dict ? (cachedTrans.trans + " （" + cachedTrans.dict + "）") : cachedTrans.trans;
+            meaningEl.innerHTML =
+              '<div style="font-weight:600;color:var(--text-primary);line-height:1.55;">' + esc(cachedTrans.trans) + '</div>' +
+              (cachedTrans.dict ? '<div class="tp-phrases">' + esc(cachedTrans.dict) + '</div>' : '') +
+              breakdownHtml;
           } else {
             document.getElementById("popSubTag").textContent = isSingleWord ? t("词汇释义", "Definition") : t("已选 " + wordCount + " 个词 · 划句翻译", wordCount + " words · Translation");
-            var instantHtml = '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在翻译选中内容…", "Translating selection…") + '</div>';
-            if (phraseHits.length) {
-              instantHtml += '<div class="tp-phrases" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-hairline);">' + t("核心词拆解：", "Key words: ") +
-                phraseHits.slice(0, 5).map(function (p) {
-                  return '<b>' + esc(p.word) + '</b> ' + esc(p.entry.t);
-                }).join(" · ") + '</div>';
-            }
-            meaningEl.innerHTML = instantHtml;
+            meaningEl.innerHTML =
+              '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在翻译选中内容…", "Translating selection…") + '</div>' +
+              breakdownHtml;
           }
 
           popover.style.display = "block";
           positionPopoverSafely(anchorX, anchorTop, anchorBottom);
 
-          if (!localHit || !localHit.entry.p) {
+          async function fetchAndRenderSelectionTrans() {
+            if (window.__CET_TRANS_CTRL) {
+              try { window.__CET_TRANS_CTRL.abort(); } catch (e) {}
+              window.__CET_TRANS_CTRL = null;
+            }
+            var transSent = "";
+            var dictPos = "";
             try {
-              var transSent = "";
-              var dictPos = "";
               if (window.location.protocol !== "file:") {
-                var apiRes = await fetch("/api/cet/translate?q=" + encodeURIComponent(clean));
-                if (apiRes.ok) {
-                  var apiJson = await apiRes.json();
-                  if (apiJson && apiJson.ok && apiJson.trans) {
-                    transSent = apiJson.trans;
-                    dictPos = apiJson.dict || "";
+                var apiCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                window.__CET_TRANS_CTRL = apiCtrl;
+                var apiTimer = apiCtrl ? setTimeout(function () { apiCtrl.abort(); }, 6500) : null;
+                try {
+                  var apiRes = await fetch("/api/cet/translate?q=" + encodeURIComponent(clean), apiCtrl ? { signal: apiCtrl.signal } : undefined);
+                  if (apiTimer) clearTimeout(apiTimer);
+                  if (apiRes.ok) {
+                    var apiJson = await apiRes.json();
+                    if (apiJson && apiJson.ok && apiJson.trans) {
+                      transSent = apiJson.trans;
+                      dictPos = apiJson.dict || "";
+                    }
                   }
+                } catch (apiErr) {
+                  if (apiTimer) clearTimeout(apiTimer);
+                  if (!state.curSelection || state.curSelection.word !== clean) return;
                 }
               }
-              if (!transSent) {
+              if (!transSent && state.curSelection && state.curSelection.word === clean) {
                 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-                var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 3000) : null;
-                var url = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=zh-CN&q=" + encodeURIComponent(clean);
-                var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-                if (timer) clearTimeout(timer);
-                var data = await res.json();
-                if (Array.isArray(data)) {
-                  transSent = typeof data[0] === "string" ? data.join("") : data.map(function (x) { return Array.isArray(x) ? x[0] : x; }).join("");
+                window.__CET_TRANS_CTRL = ctrl;
+                var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+                try {
+                  var url = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=zh-CN&q=" + encodeURIComponent(clean);
+                  var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+                  if (timer) clearTimeout(timer);
+                  var data = await res.json();
+                  if (Array.isArray(data)) {
+                    transSent = typeof data[0] === "string" ? data.join("") : data.map(function (x) { return Array.isArray(x) ? x[0] : x; }).join("");
+                  }
+                  dictPos = (data[1] || []).map(function (posBlock) {
+                    return (posBlock[0] ? posBlock[0] + ". " : "") + (posBlock[1] || []).slice(0, 4).join("，");
+                  }).join("；");
+                } catch (fbErr) {
+                  if (timer) clearTimeout(timer);
                 }
-                dictPos = (data[1] || []).map(function (posBlock) {
-                  return (posBlock[0] ? posBlock[0] + ". " : "") + (posBlock[1] || []).slice(0, 4).join("，");
-                }).join("；");
               }
 
-              if (state.curSelection && state.curSelection.word === clean && transSent) {
+              if (!state.curSelection || state.curSelection.word !== clean) return;
+
+              if (transSent) {
+                window.__CET_TRANS_CACHE = window.__CET_TRANS_CACHE || Object.create(null);
+                window.__CET_TRANS_CACHE[clean] = { trans: transSent, dict: dictPos };
                 if (!localHit) {
                   var finalMeaning = dictPos ? (transSent + " （" + dictPos + "）") : transSent;
                   state.curSelection.meaning = finalMeaning;
-                  var breakdownHtml = phraseHits.length
-                    ? '<div class="tp-phrases" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-hairline);">' + t("核心词拆解：", "Key words: ") +
-                      phraseHits.slice(0, 5).map(function (p) {
-                        return '<b>' + esc(p.word) + '</b> ' + esc(p.entry.t);
-                      }).join(" · ") + '</div>'
-                    : '';
                   meaningEl.innerHTML =
                     '<div style="font-weight:600;color:var(--text-primary);line-height:1.55;">' + esc(transSent) + '</div>' +
                     (dictPos ? '<div class="tp-phrases">' + esc(dictPos) + '</div>' : '') +
@@ -7563,15 +7597,28 @@
                     '<div class="tp-phrases">' + t("扩展：", "More: ") + esc(dictPos) + '</div>';
                 }
                 positionPopoverSafely(anchorX, anchorTop, anchorBottom);
-              }
-            } catch (err) {
-              if (!localHit && state.curSelection && state.curSelection.word === clean) {
-                if (!contextZh && !phraseHits.length) {
-                  meaningEl.innerHTML = '<span style="color:var(--text-secondary)">' + t("离线查词：可直接点击右上角「+ 加入单词本」或填写下方备注。", "Offline mode: click Add to Vocab or enter a note below.") + '</span>';
-                  positionPopoverSafely(anchorX, anchorTop, anchorBottom);
+              } else if (!localHit) {
+                var retryHtml =
+                  '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary);font-size:12.5px;">' +
+                  '<span>' + t("翻译请求超时，请稍后重试", "Translation timed out") + '</span>' +
+                  '<button type="button" id="popRetryTransBtn" style="padding:2px 9px;border-radius:5px;border:1px solid var(--border-strong);background:var(--bg-surface);color:var(--text-primary);font-size:12px;cursor:pointer;">' + t("重试", "Retry") + '</button>' +
+                  '</div>' + breakdownHtml;
+                meaningEl.innerHTML = retryHtml;
+                var retryBtn = document.getElementById("popRetryTransBtn");
+                if (retryBtn) {
+                  retryBtn.onclick = function (ev) {
+                    ev.stopPropagation();
+                    meaningEl.innerHTML = '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在重新翻译…", "Retrying…") + '</div>' + breakdownHtml;
+                    fetchAndRenderSelectionTrans();
+                  };
                 }
+                positionPopoverSafely(anchorX, anchorTop, anchorBottom);
               }
-            }
+            } catch (err) {}
+          }
+
+          if ((!localHit && !(cachedTrans && cachedTrans.trans)) || (localHit && !localHit.entry.p)) {
+            fetchAndRenderSelectionTrans();
           }
         }
 
@@ -8196,12 +8243,24 @@
           var inListening = !state.showLanding && state.tab === "studio" && state.part === "listening";
           if (!inListening) {
             state.pendingPlay = false;
+            if (typeof _audioWarmupTimer !== "undefined" && _audioWarmupTimer) {
+              clearTimeout(_audioWarmupTimer);
+              _audioWarmupTimer = null;
+            }
             if (typeof audioEl !== "undefined" && !audioEl.paused) {
               audioEl.pause();
             }
             if (typeof setAudioBufferingUI === "function") {
               setAudioBufferingUI(false);
             }
+          } else if (typeof audioEl !== "undefined" && audioEl.dataset.targetAudioId && audioEl.dataset.attachedAudioId !== audioEl.dataset.targetAudioId && !_audioWarmupTimer) {
+            var warmTarget = audioEl.dataset.targetAudioId;
+            _audioWarmupTimer = setTimeout(function () {
+              _audioWarmupTimer = null;
+              if (!state.showLanding && state.tab === "studio" && state.part === "listening" && audioEl.dataset.targetAudioId === warmTarget) {
+                ensureAudioAttached("metadata");
+              }
+            }, 900);
           }
           var curScope = (state.showLanding ? "landing" : (state.tab + ":" + state.part));
           if (_lastAudioScope && _lastAudioScope !== curScope && typeof stopParagraphTTS === "function") {
