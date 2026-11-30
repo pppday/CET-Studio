@@ -1159,6 +1159,105 @@
     .para-loc-pill:hover {
       background: rgba(212, 155, 53, 0.26);
     }
+
+    /* 长篇匹配已选段落柔和变灰降噪（悬停或定位时瞬间恢复清晰，支持复用段回查） */
+    .para-block.is-matched-used {
+      background: rgba(22, 22, 21, 0.025);
+      border-radius: 6px;
+      padding-left: 10px;
+      padding-right: 10px;
+      transition: background-color 0.22s ease, opacity 0.22s ease;
+    }
+    [data-theme="dark"] .para-block.is-matched-used {
+      background: rgba(255, 255, 255, 0.028);
+    }
+    .para-block.is-matched-used .para-en,
+    .para-block.is-matched-used .para-zh {
+      opacity: 0.42;
+      filter: grayscale(0.25);
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+    .para-block.is-matched-used:hover .para-en,
+    .para-block.is-matched-used:hover .para-zh,
+    .para-block.is-matched-used.is-loc-para .para-en,
+    .para-block.is-matched-used.is-loc-para .para-zh {
+      opacity: 1;
+      filter: none;
+    }
+    .para-used-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border-hairline);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .para-block.is-matched-used .para-used-pill {
+      display: inline-flex;
+    }
+    .para-used-pill:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    /* ppday 专属实时在线人数按钮 */
+    .nav-online-btn,
+    .ld-online-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .ld-online-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--bg-card, var(--bg-surface));
+      border-color: var(--line, var(--border-hairline));
+    }
+    .nav-online-btn:hover,
+    .ld-online-btn:hover {
+      border-color: var(--emerald);
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+    .nav-online-btn.is-refreshing,
+    .ld-online-btn.is-refreshing {
+      opacity: 0.6;
+    }
+    .online-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 0 rgba(28, 116, 71, 0.45);
+      animation: onlinePulse 2.2s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes onlinePulse {
+      0% { box-shadow: 0 0 0 0 rgba(28, 116, 71, 0.48); }
+      70% { box-shadow: 0 0 0 5px rgba(28, 116, 71, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(28, 116, 71, 0); }
+    }
     .tp-act-btn {
       transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
                   color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
@@ -1395,6 +1494,13 @@
       background: var(--rose);
       border-color: var(--rose);
       color: #fff;
+    }
+    .lp-btn.used-other {
+      opacity: 0.45;
+      border-style: dashed;
+    }
+    .lp-btn.used-other:hover {
+      opacity: 1;
     }
 
     /* ==================== 写作与翻译主观题工作台 ==================== */
@@ -4487,6 +4593,16 @@
         font-size: 12px !important;
         gap: 5px !important;
       }
+      .ld-online-btn {
+        height: 34px !important;
+        padding: 0 9px !important;
+        font-size: 11.5px !important;
+      }
+      .nav-online-btn {
+        height: 30px !important;
+        padding: 0 8px !important;
+        font-size: 11px !important;
+      }
       .ld-hero {
         padding: 24px 0 64px !important;
       }
@@ -4577,6 +4693,10 @@
     </nav>
 
     <div class="nav-right">
+      <button type="button" class="nav-online-btn" id="btnNavOnline" title="全站实时在线人数（点击立即刷新）">
+        <span class="online-live-dot"></span>
+        <span id="navOnlineLabel">在线 —</span>
+      </button>
       <button type="button" class="user-sync-btn" id="btnUserAccount" title="账号登录 / 多用户独立隔离与云同步中心">
         <span class="sync-dot" id="navSyncDot"></span>
         <span class="user-sync-label" id="navUserLabel">游客本地 · 登录</span>
@@ -4643,6 +4763,7 @@
           <button type="button" class="ld-coffee-btn" id="ldBtnCoffee" title="请作者 ppday 喝杯冰美式"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M3 6.5h8.5v4a3.5 3.5 0 0 1-3.5 3.5H6.5A3.5 3.5 0 0 1 3 10.5v-4Z"/><path d="M11.5 7.5h1.2a1.8 1.8 0 0 1 0 3.6h-1.2"/><path d="M5.2 2.5c0 .8.7 1.2.7 2M8.2 2.5c0 .8.7 1.2.7 2"/></svg><span>请喝咖啡</span></button>
           <button type="button" class="ld-lang-btn" id="ldLangBtn" title="Switch UI Language / 切换界面语言">EN</button>
           <button type="button" class="ld-icon-btn" id="ldThemeBtn" title="切换深色 / 浅色"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></button>
+          <button type="button" class="ld-online-btn" id="ldBtnOnline" title="全站实时在线人数（点击立即刷新）"><span class="online-live-dot"></span><span id="ldOnlineLabel">在线 —</span></button>
           <button type="button" class="ld-ghost-btn" id="ldBtnOpenAuth"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.8 14c.6-2.8 2.7-4.3 5.2-4.3s4.6 1.5 5.2 4.3"/></svg><span id="ldAuthBtnText">登录</span></button>
           <button type="button" class="ld-solid-btn" id="ldNavStart">开始刷题 <span class="ld-arrow">→</span></button>
         </div>
@@ -5519,7 +5640,8 @@
           examTimerSec: 125 * 60,   // 四级全卷标准考试时长 125 分钟 (7500 秒)
           examTimerRunning: false,
           examTimerId: null,
-          examUsedSec: 0
+          examUsedSec: 0,
+          showOnlineBtn: (function () { try { return localStorage.getItem("cet_ppday_show_online_btn_v1") !== "0"; } catch (e) { return true; } })()
         };
 
         function isEn() {
@@ -8829,14 +8951,22 @@
           no = parseInt(no, 10);
           var q = questionOf(state.pid, no);
           if (!q) return;
-          var ok = opt === q.answer;
           var qid = state.pid + "#" + no;
-          store.answers[qid] = { c: opt, ok: ok, t: Date.now() };
-          if (isQuestionChecked(state.pid, no)) {
-            if (!ok) {
-              store.wrong[qid] = { pid: state.pid, no: no, c: opt, ans: q.answer, date: new Date().toLocaleDateString() };
-            } else {
-              delete store.wrong[qid];
+          var isSecB = state.part === "reading" && state.readSec === "secB" && no >= 36 && no <= 45;
+          var cleared = false;
+          if (isSecB && !isQuestionChecked(state.pid, no) && store.answers[qid] && store.answers[qid].c === opt) {
+            delete store.answers[qid];
+            delete store.wrong[qid];
+            cleared = true;
+          } else {
+            var ok = opt === q.answer;
+            store.answers[qid] = { c: opt, ok: ok, t: Date.now() };
+            if (isQuestionChecked(state.pid, no)) {
+              if (!ok) {
+                store.wrong[qid] = { pid: state.pid, no: no, c: opt, ans: q.answer, date: new Date().toLocaleDateString() };
+              } else {
+                delete store.wrong[qid];
+              }
             }
           }
           if (no >= 26 && no <= 34) {
@@ -8889,23 +9019,27 @@
             return;
           }
 
-          // 3) 长篇匹配 (Q36-45)：做题阶段与已核对阶段均原位切换字母胶囊状态，保持滚动条零跳动
+          // 3) 长篇匹配 (Q36-45)：做题阶段与已核对阶段均原位切换字母胶囊与左侧段落变灰状态，保持滚动条零跳动
           if (state.part === "reading" && state.readSec === "secB" && no >= 36 && no <= 45) {
+            var curRec = store.answers[qid];
+            var curPicked = curRec ? curRec.c : "";
+            var curOk = !!(curRec && curRec.ok);
             var mCard = document.getElementById("qcard-" + no);
             if (mCard) {
-              mCard.classList.toggle("is-right", !!(showExp && ok));
-              mCard.classList.toggle("is-wrong", !!(showExp && !ok));
+              mCard.classList.toggle("is-right", !!(showExp && curRec && curOk));
+              mCard.classList.toggle("is-wrong", !!(showExp && curRec && !curOk));
               mCard.querySelectorAll("button.lp-btn[data-opt]").forEach(function (b) {
                 var L = b.dataset.opt;
                 b.classList.remove("picked", "ans-right", "ans-wrong");
                 if (showExp) {
                   if (L === q.answer) b.classList.add("ans-right");
-                  else if (L === opt) b.classList.add("ans-wrong");
-                } else if (L === opt) {
+                  else if (curPicked && L === curPicked) b.classList.add("ans-wrong");
+                } else if (curPicked && L === curPicked) {
                   b.classList.add("picked");
                 }
               });
             }
+            syncMatchingUsedStateInPlace();
             updateSectionCheckBarSummaryInPlace();
             return;
           }
@@ -9315,6 +9449,51 @@
           });
         }
 
+        function syncMatchingUsedStateInPlace() {
+          var body = document.getElementById("workspaceBody");
+          if (!body) return;
+          var usedMap = {};
+          for (var n = 36; n <= 45; n++) {
+            var rec = store.answers[state.pid + "#" + n];
+            if (rec && rec.c) {
+              if (!usedMap[rec.c]) usedMap[rec.c] = [];
+              usedMap[rec.c].push(n);
+            }
+          }
+          var showExp = isCurrentSectionChecked();
+
+          body.querySelectorAll('.para-block[id^="match-para-"]').forEach(function (pb) {
+            var pLetter = pb.id.replace("match-para-", "");
+            var qList = usedMap[pLetter] || [];
+            var isUsed = qList.length > 0;
+            pb.classList.toggle("is-matched-used", isUsed);
+            var pill = pb.querySelector("[data-para-used-pill]");
+            if (pill) {
+              if (isUsed) {
+                var qLabel = qList.map(function (qn) { return "Q" + qn; }).join(" · ");
+                pill.textContent = t("✓ 已选 " + qLabel, "✓ Used " + qLabel);
+                pill.title = t("点击跳转到右侧 " + qLabel + "（悬停本段可恢复清晰查看）", "Jump to " + qLabel + " (hover paragraph to read clearly)");
+                pill.dataset.jumpQ = String(qList[0]);
+              } else {
+                pill.textContent = "";
+                delete pill.dataset.jumpQ;
+              }
+            }
+          });
+
+          for (var qno = 36; qno <= 45; qno++) {
+            var card = document.getElementById("qcard-" + qno);
+            if (!card) continue;
+            var ownRec = store.answers[state.pid + "#" + qno];
+            var ownPick = ownRec ? ownRec.c : "";
+            card.querySelectorAll("button.lp-btn[data-opt]").forEach(function (btn) {
+              var L = btn.dataset.opt;
+              var usedByOther = !showExp && !!(usedMap[L] && usedMap[L].length) && ownPick !== L;
+              btn.classList.toggle("used-other", usedByOther);
+            });
+          }
+        }
+
         function renderReadingMatching() {
           var q36 = questionOf(state.pid, 36);
           if (!q36 || !q36.passage) {
@@ -9332,9 +9511,9 @@
           rawLines.forEach(function (line) {
             var trimmed = line.trim();
             if (!trimmed) return;
-            var m = trimmed.match(/^([A-O])\)\s*(.*)$/);
-            var pLetter = m ? m[1] : "";
-            var pBody = m ? m[2] : trimmed;
+            var m = trimmed.match(/^(?:\[([A-O])\]|([A-O])\))\s*(.*)$/);
+            var pLetter = m ? (m[1] || m[2]) : "";
+            var pBody = m ? m[3] : trimmed;
 
             // 筛选属于该段的定位句；若某题答案对应本段但片段未精确命中，自动回退高亮本段首句
             var paraSnippets = allLocSnippets.slice();
@@ -9359,6 +9538,7 @@
                 '<div class="para-top">' +
                   '<div class="para-top-left">' +
                     '<span class="para-idx">Paragraph ' + (pLetter || "") + '</span>' +
+                    '<button type="button" class="para-used-pill" data-para-used-pill></button>' +
                     '<span class="para-loc-pill" data-para-loc-pill></span>' +
                   '</div>' +
                   (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
@@ -9441,6 +9621,18 @@
           bindWordBrushAndTTS(body);
           bindOptionButtons(body);
           bindSectionCheckAndLocButtons(body);
+          syncMatchingUsedStateInPlace();
+          body.querySelectorAll("[data-para-used-pill]").forEach(function (pill) {
+            pill.onclick = function (e) {
+              e.stopPropagation();
+              var qno = this.dataset.jumpQ;
+              if (!qno) return;
+              var qCard = document.getElementById("qcard-" + qno);
+              if (qCard) {
+                qCard.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            };
+          });
         }
 
         function renderReadingCareful(passageNo, qNos) {
@@ -10638,7 +10830,7 @@
               ? t(" · 当前在线 " + state.onlineUsersCount + " 人", " · " + state.onlineUsersCount + " online")
               : "";
             setTxt("ldCardUserTitle", name);
-            setTxt("ldAuthBtnText", name + ((isPpdayUser() && typeof state.onlineUsersCount === "number") ? (" · " + state.onlineUsersCount) : ""));
+            setTxt("ldAuthBtnText", name);
             setTxt("ldLastSyncInfo", "@" + authState.user.username + t(" · 云同步已开启", " · Cloud Sync Active") + (authState.lastSyncTime ? " · " + authState.lastSyncTime : "") + onlineSuffix);
             setTxt("ldNsUid", "u" + authState.user.id);
             if (avatar) avatar.textContent = String(name).charAt(0).toUpperCase();
@@ -10911,19 +11103,56 @@
           } catch (e) {}
         }
 
+        function updateOnlineBtnUI() {
+          var visible = isPpdayUser() && state.showOnlineBtn !== false;
+          var label = (typeof state.onlineUsersCount === "number")
+            ? t("在线 " + state.onlineUsersCount, state.onlineUsersCount + " online")
+            : t("在线 …", "Online …");
+          var titleTxt = t("全站当前实时在线人数（点击立即刷新）", "Live simultaneous visitors (click to refresh)");
+          [
+            { btn: "btnNavOnline", lbl: "navOnlineLabel" },
+            { btn: "ldBtnOnline", lbl: "ldOnlineLabel" }
+          ].forEach(function (item) {
+            var b = document.getElementById(item.btn);
+            var l = document.getElementById(item.lbl);
+            if (b) {
+              b.style.display = visible ? "inline-flex" : "none";
+              b.title = titleTxt;
+            }
+            if (l) l.textContent = label;
+          });
+        }
+
+        async function manualRefreshOnlineCount(triggerBtn) {
+          if (!isPpdayUser()) return;
+          if (triggerBtn) triggerBtn.classList.add("is-refreshing");
+          await pingOnlinePresence(false);
+          if (triggerBtn) triggerBtn.classList.remove("is-refreshing");
+          if (typeof state.onlineUsersCount === "number") {
+            toast(t("实时在线人数已刷新：" + state.onlineUsersCount + " 人", "Live visitors: " + state.onlineUsersCount));
+          } else {
+            toast(t("暂未获取到在线人数", "Unable to fetch live count"));
+          }
+        }
+
+        ["btnNavOnline", "ldBtnOnline"].forEach(function (id) {
+          var b = document.getElementById(id);
+          if (b) {
+            b.onclick = function () { manualRefreshOnlineCount(this); };
+          }
+        });
+
         function updateNavAuthUI() {
           var dot = document.getElementById("navSyncDot");
           var lbl = document.getElementById("navUserLabel");
           if (!dot || !lbl) return;
           dot.className = "sync-dot" + (authState.syncing ? " syncing" : (authState.user ? " online" : ""));
           if (authState.user) {
-            var onlineBit = (isPpdayUser() && typeof state.onlineUsersCount === "number")
-              ? (" · " + t("在线 " + state.onlineUsersCount, state.onlineUsersCount + " online"))
-              : "";
-            lbl.textContent = (authState.syncing ? t("同步中 · ", "Syncing · ") : t("云同步 · ", "Synced · ")) + (authState.user.nickname || authState.user.username) + onlineBit;
+            lbl.textContent = (authState.syncing ? t("同步中 · ", "Syncing · ") : t("云同步 · ", "Synced · ")) + (authState.user.nickname || authState.user.username);
           } else {
             lbl.textContent = t("游客本地 · 登录", "Guest · Sign In");
           }
+          updateOnlineBtnUI();
           refreshLandingTelemetryUI();
         }
 
@@ -11100,14 +11329,20 @@
                 'status&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ ' + t('● 已绑定云端独立空间', '● Isolated Cloud Vault Connected') + (authState.lastSyncTime ? (' · ' + esc(authState.lastSyncTime)) : '') +
               '</div>' +
               (isPpdayUser()
-                ? '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-sidebar);margin-bottom:14px;font-size:12.5px;">' +
+                ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-sidebar);margin-bottom:14px;font-size:12.5px;flex-wrap:wrap;">' +
                     '<span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--text-primary);">' +
-                      '<span style="width:7px;height:7px;border-radius:50%;background:var(--emerald);display:inline-block;"></span>' +
-                      t('全站当前同时在线人数', 'Live Simultaneous Visitors') +
+                      '<span class="online-live-dot"></span>' +
+                      t('全站实时在线', 'Live Visitors') +
+                      '<strong id="modalOnlineCountVal" style="font-family:var(--font-mono);font-size:15px;color:var(--text-primary);margin-left:4px;">' +
+                        (typeof state.onlineUsersCount === "number" ? t(state.onlineUsersCount + ' 人', String(state.onlineUsersCount)) : t('读取中…', 'Loading…')) +
+                      '</strong>' +
                     '</span>' +
-                    '<strong id="modalOnlineCountVal" style="font-family:var(--font-mono);font-size:15px;color:var(--text-primary);">' +
-                      (typeof state.onlineUsersCount === "number" ? t(state.onlineUsersCount + ' 人', String(state.onlineUsersCount)) : t('读取中…', 'Loading…')) +
-                    '</strong>' +
+                    '<span style="display:inline-flex;align-items:center;gap:6px;">' +
+                      '<button type="button" class="tp-act-btn" id="btnModalRefreshOnline" style="padding:3px 9px;font-size:11.5px;">' + t('刷新', 'Refresh') + '</button>' +
+                      '<button type="button" class="tp-act-btn' + (state.showOnlineBtn !== false ? ' active' : '') + '" id="btnModalToggleOnlineBtn" style="padding:3px 9px;font-size:11.5px;">' +
+                        (state.showOnlineBtn !== false ? t('顶栏已显示', 'Navbar On') : t('顶栏已隐藏', 'Navbar Off')) +
+                      '</button>' +
+                    '</span>' +
                   '</div>'
                 : '') +
               '<div style="display:flex;flex-direction:column;gap:9px;">' +
@@ -11117,6 +11352,20 @@
                   '<button type="button" class="ld-btn-outline" id="btnModalLogout" style="justify-content:center;border-radius:12px;color:var(--rose);">' + t('退出登录', 'Sign Out') + '</button>' +
                 '</div>' +
               '</div>';
+
+            var modalRefOnline = document.getElementById("btnModalRefreshOnline");
+            if (modalRefOnline) {
+              modalRefOnline.onclick = function () { manualRefreshOnlineCount(this); };
+            }
+            var modalTogOnline = document.getElementById("btnModalToggleOnlineBtn");
+            if (modalTogOnline) {
+              modalTogOnline.onclick = function () {
+                state.showOnlineBtn = state.showOnlineBtn === false ? true : false;
+                try { localStorage.setItem("cet_ppday_show_online_btn_v1", state.showOnlineBtn ? "1" : "0"); } catch (e) {}
+                updateOnlineBtnUI();
+                renderAuthModalContent();
+              };
+            }
 
             document.getElementById("btnModalSyncNow").onclick = async function () {
               await pushStoreToCloud("cet4", false);
