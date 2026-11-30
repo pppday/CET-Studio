@@ -11,7 +11,7 @@
       [
         { href: "./fonts/literata-latin-wght-normal.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
         { href: "./data/boot.js?v=2", as: "script" },
-        { href: "./data/papers/2026-06-1.js?v=2", as: "script" }
+        { href: "./data/papers/2026-06-1.js?v=3", as: "script" }
       ].forEach(function (cfg) {
         var l = document.createElement("link");
         l.rel = "preload";
@@ -5334,6 +5334,7 @@
          1. 顺序探测加载器 & 按需加载整套试卷 (Q1–55 + 写作 + 翻译 + 原卷PDF映射)
          ============================================================================ */
       var ASSET_VER = window.location.protocol === "file:" ? "" : "?v=2";
+      var PAPER_VER = window.location.protocol === "file:" ? "" : "?v=3";
       var CANDIDATE_BASES = window.location.protocol === "file:"
         ? [
             "./配套交互刷题与在线听力网页版/data/",
@@ -5374,7 +5375,7 @@
           try {
             await Promise.all([
               loadSingleScript("./data/boot.js" + ASSET_VER),
-              loadSingleScript("./data/papers/" + initialPid + ".js" + ASSET_VER).catch(function () {})
+              loadSingleScript("./data/papers/" + initialPid + ".js" + PAPER_VER).catch(function () {})
             ]);
             if (window.__CET4_INDEX) validBase = "./data/";
           } catch (e) {}
@@ -5414,7 +5415,7 @@
         }
 
         if (!(window.__CET4_PAPERS && window.__CET4_PAPERS[initialPid])) {
-          await loadSingleScript(validBase + "papers/" + initialPid + ".js" + ASSET_VER).catch(function () {});
+          await loadSingleScript(validBase + "papers/" + initialPid + ".js" + PAPER_VER).catch(function () {});
         }
 
         startStudioApp(validBase);
@@ -6569,7 +6570,7 @@
           var targetMap = getPapersMapFor(targetExam);
           if (isPaperReady(pid, targetExam)) return Promise.resolve(targetMap[pid]);
           if (loadingPromises[cacheKey]) return loadingPromises[cacheKey];
-          loadingPromises[cacheKey] = loadSingleScript(DATA_BASE + paperSubDir + pid + ".js" + ASSET_VER)
+          loadingPromises[cacheKey] = loadSingleScript(DATA_BASE + paperSubDir + pid + ".js" + PAPER_VER)
             .then(function () { return targetMap[pid] || null; })
             .catch(function () {
               delete loadingPromises[cacheKey];
