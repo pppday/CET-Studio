@@ -11,7 +11,7 @@
       [
         { href: "./fonts/literata-latin-wght-normal.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
         { href: "./data/boot.js?v=2", as: "script" },
-        { href: "./data/papers/2026-06-1.js?v=3", as: "script" }
+        { href: "./data/papers/2026-06-1.js?v=4", as: "script" }
       ].forEach(function (cfg) {
         var l = document.createElement("link");
         l.rel = "preload";
@@ -5334,7 +5334,7 @@
          1. 顺序探测加载器 & 按需加载整套试卷 (Q1–55 + 写作 + 翻译 + 原卷PDF映射)
          ============================================================================ */
       var ASSET_VER = window.location.protocol === "file:" ? "" : "?v=2";
-      var PAPER_VER = window.location.protocol === "file:" ? "" : "?v=3";
+      var PAPER_VER = window.location.protocol === "file:" ? "" : "?v=4";
       var CANDIDATE_BASES = window.location.protocol === "file:"
         ? [
             "./配套交互刷题与在线听力网页版/data/",
@@ -9512,7 +9512,7 @@
           rawLines.forEach(function (line) {
             var trimmed = line.trim();
             if (!trimmed) return;
-            var m = trimmed.match(/^(?:\[([A-O])\]|([A-O])\))\s*(.*)$/);
+            var m = trimmed.match(/^(?:\[([A-Z])\]|([A-Z])\))\s*(.*)$/);
             var pLetter = m ? (m[1] || m[2]) : "";
             var pBody = m ? m[3] : trimmed;
 
