@@ -1245,6 +1245,13 @@
     .w-sep.in-vocab-sep {
       border-radius: 0;
     }
+    .vocab-brushing .w-tok.custom-selected,
+    .vocab-brushing .w-sep.custom-selected {
+      background-color: rgba(216, 162, 68, 0.28) !important;
+      box-shadow: 0 2px 0 rgba(216, 162, 68, 0.28),
+                  0 -2px 0 rgba(216, 162, 68, 0.28),
+                  inset 0 -1.5px 0 var(--amber) !important;
+    }
     /* 考点定位原句：0 padding、0 border、0 节点插入！仅使用原地背景柔光与内嵌底线，原文连 0.1px 都不会动！ */
     .w-tok.loc-active,
     .w-sep.loc-active {
@@ -2125,7 +2132,14 @@
       font-family: var(--font-serif);
       font-size: 17px;
       font-weight: 700;
+      line-height: 1.42;
+      word-break: break-word;
       color: var(--text-primary);
+    }
+    .vc-word.is-sentence {
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.5;
     }
     .vc-meaning {
       font-size: 13px;
@@ -5462,10 +5476,10 @@
             </div>
             <div class="keys-gesture-card">
               <div class="keys-gesture-top">
-                <span class="keys-gesture-title">极速标记生词</span>
-                <span class="cet-kbd mouse-pill">右键单击单词</span>
+                <span class="keys-gesture-title">极速标记生词 / 词句</span>
+                <span class="cet-kbd mouse-pill">右键点词 / 拖选</span>
               </div>
-              <div class="keys-gesture-desc">做题时不打断阅读节奏，对着任意生词单击鼠标右键即可一键高亮并归档至「生词本」（再次右键取消）。</div>
+              <div class="keys-gesture-desc">做题时不打断阅读节奏，右键单击单词或直接按住右键拖选短语、整句，即可一键高亮并归档至「生词本」（再次右键取消）。</div>
             </div>
             <div class="keys-gesture-card">
               <div class="keys-gesture-top">
@@ -6364,9 +6378,9 @@
             setI18nText(gCards[0].querySelector(".keys-gesture-desc"), "Click any word or drag across multi-word phrases for instant bilingual translation, TTS audio, and vocabulary saving.");
           }
           if (gCards[1]) {
-            setI18nText(gCards[1].querySelector(".keys-gesture-title"), "Instant Vocab Mark");
-            setI18nText(gCards[1].querySelector(".mouse-pill"), "Right-Click Word");
-            setI18nText(gCards[1].querySelector(".keys-gesture-desc"), "Right-click any word or phrase without breaking focus to underline & archive it in your Vocab Book (right-click again to remove).");
+            setI18nText(gCards[1].querySelector(".keys-gesture-title"), "Instant Vocab & Sentence Mark");
+            setI18nText(gCards[1].querySelector(".mouse-pill"), "Right-Click / Drag");
+            setI18nText(gCards[1].querySelector(".keys-gesture-desc"), "Right-click any word or right-drag across phrases and full sentences to underline & archive in your Vocab Book (right-click again to remove).");
           }
           if (gCards[2]) {
             setI18nText(gCards[2].querySelector(".keys-gesture-title"), "Inline Evidence Locator");
@@ -8244,13 +8258,26 @@
         /* ============================================================================
            无冲突、零位移、支持大规模跨行拖选的「词刷选区引擎 (Word-Brush Selection)」
            ============================================================================ */
-        var brush = { active: false, paraEl: null, startIdx: -1, endIdx: -1, markMode: false };
+        var brush = { active: false, paraEl: null, startIdx: -1, endIdx: -1, markMode: false, rightVocabMode: false, preserveExisting: false, _rightHandledAt: 0 };
 
         function clearCustomTokenSelection() {
+          document.querySelectorAll(".vocab-brushing").forEach(function (el) {
+            el.classList.remove("vocab-brushing");
+          });
           document.querySelectorAll(".custom-selected, .sel-start, .sel-end").forEach(function (el) {
             el.classList.remove("custom-selected", "sel-start", "sel-end");
           });
         }
+
+        window.addEventListener("blur", function () {
+          if (brush.active) {
+            brush.active = false;
+            brush.markMode = false;
+            brush.rightVocabMode = false;
+            brush.preserveExisting = false;
+            clearCustomTokenSelection();
+          }
+        });
 
         function paintBrushRange() {
           if (!brush.paraEl) return;
@@ -8275,6 +8302,10 @@
           if (targetTok && brush.paraEl.contains(targetTok)) {
             var idx = parseInt(targetTok.dataset.widx, 10);
             if (idx !== brush.endIdx) {
+              if (brush.preserveExisting) {
+                brush.preserveExisting = false;
+                brush.paraEl.classList.add("vocab-brushing");
+              }
               brush.endIdx = idx;
               paintBrushRange();
             }
@@ -8294,6 +8325,10 @@
             }
           }
           if (bestIdx !== brush.endIdx && bestDist < 120) {
+            if (brush.preserveExisting) {
+              brush.preserveExisting = false;
+              brush.paraEl.classList.add("vocab-brushing");
+            }
             brush.endIdx = bestIdx;
             paintBrushRange();
           }
@@ -8303,6 +8338,38 @@
           if (popover.contains(e.target)) return;
 
           if (brush.active && brush.paraEl) {
+            if (brush.rightVocabMode) {
+              if (e.button !== 2) return;
+              brush.active = false;
+              brush.rightVocabMode = false;
+              brush.preserveExisting = false;
+              brush._rightHandledAt = Date.now();
+              var rScope = brush.paraEl;
+              var rToks = Array.prototype.slice.call(rScope.querySelectorAll(".w-tok.custom-selected"));
+              var rNodes = Array.prototype.slice.call(rScope.querySelectorAll(".w-tok.custom-selected, .w-sep.custom-selected"));
+              try { window.getSelection().removeAllRanges(); } catch (err) {}
+              clearCustomTokenSelection();
+              if (rToks.length > 0) {
+                var rCtxNode = rScope.dataset.rawEn
+                  ? rScope
+                  : (rScope.closest ? rScope.closest("[data-raw-en]") : null);
+                var rCtxEn = rCtxNode ? (rCtxNode.dataset.rawEn || "") : (rScope.textContent || "").trim();
+                var rCtxZh = rCtxNode ? (rCtxNode.dataset.rawZh || "") : "";
+                var rTargetText = "";
+                if (rToks.length === 1) {
+                  rTargetText = rToks[0].dataset.word || rToks[0].textContent.trim();
+                  if (!isSingleWordInVocab(rTargetText) && rToks[0].dataset.vocabPhrase) {
+                    rTargetText = rToks[0].dataset.vocabPhrase;
+                  }
+                } else {
+                  rTargetText = rNodes.map(function (n) { return n.textContent; }).join("").replace(/\s+/g, " ").trim();
+                }
+                if (rTargetText) {
+                  quickRightClickToggleVocab(rTargetText, rCtxEn, rCtxZh);
+                }
+              }
+              return;
+            }
             if (brush.markMode) {
               brush.active = false;
               brush.markMode = false;
@@ -8394,6 +8461,7 @@
           if (!clean || !/[A-Za-z]/.test(clean)) return;
 
           var isPhrase = clean.split(/\s+/).length > 1;
+          var preview = clean.length > 46 ? (clean.slice(0, 46) + "…") : clean;
           var targetKey = normalizeVocabKey(clean);
           var existingIdx = store.vocab.findIndex(function (v) {
             return normalizeVocabKey(v.word) === targetKey || (v.word || "").toLowerCase() === clean.toLowerCase();
@@ -8404,19 +8472,19 @@
             store.vocab.splice(existingIdx, 1);
             saveStore();
             refreshAllVocabHighlightsInDOM();
-            toast(t("已取消生词标记：", "Unmarked vocab: ") + clean);
+            toast(t("已取消生词标记：", "Unmarked vocab: ") + preview);
             return;
           }
 
           var localHit = !isPhrase ? lookupLocalDict(clean) : null;
-          var initMeaning = localHit ? localHit.entry.t : (contextZh || "正在后台自动匹配释义…");
+          var initMeaning = localHit ? localHit.entry.t : (isPhrase ? t("正在后台翻译释义…", "Translating…") : (contextZh || t("正在后台自动匹配释义…", "Fetching meaning…")));
           var initPhrases = (localHit && localHit.entry.p) ? localHit.entry.p : "";
 
           var entry = {
             word: clean,
             meaning: initMeaning,
             phrases: initPhrases,
-            note: "做题模式右键标记",
+            note: isPhrase ? "做题模式右键标记词句" : "做题模式右键标记",
             contextEn: contextEn || "",
             contextZh: contextZh || "",
             pid: state.pid,
@@ -8442,32 +8510,43 @@
           popover.style.display = "none";
 
           if (localHit) {
-            toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + clean + " — " + localHit.entry.t);
+            toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + " — " + localHit.entry.t);
           } else {
-            toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + clean + (contextZh ? (" — " + contextZh) : t("（正在同步释义…）", " (fetching meaning…)")));
+            toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + t("（正在同步释义…）", " (fetching meaning…)"));
             try {
               var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-              var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+              var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 3000) : null;
               var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&dt=bd&q=" + encodeURIComponent(clean);
               var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
               if (timer) clearTimeout(timer);
               var data = await res.json();
               var transSent = (data[0] || []).map(function (x) { return x[0]; }).join("");
-              var dictPos = (data[1] || []).map(function (posBlock) {
+              var dictPos = !isPhrase ? (data[1] || []).map(function (posBlock) {
                 return (posBlock[0] ? posBlock[0] + ". " : "") + (posBlock[1] || []).slice(0, 4).join("，");
-              }).join("；");
+              }).join("；") : "";
               var finalMeaning = dictPos ? (transSent + " （" + dictPos + "）") : transSent;
               if (finalMeaning) {
                 entry.meaning = finalMeaning;
                 saveStore();
-                toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + clean + " — " + transSent);
+                if (state.tab === "vocab") renderVocabTab();
+                var transPreview = transSent.length > 42 ? (transSent.slice(0, 42) + "…") : transSent;
+                toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + " — " + transPreview);
               }
             } catch (err) {
-              entry.meaning = contextZh || "做题标记生词";
+              entry.meaning = contextZh || (isPhrase ? t("做题标记词句", "Saved phrase") : t("做题标记生词", "Saved vocab"));
               saveStore();
+              if (state.tab === "vocab") renderVocabTab();
             }
           }
         }
+
+        // 拦截右键拖选收尾时触发的浏览器原生菜单，防止跨区松开右键弹出系统菜单或重复触发
+        document.addEventListener("contextmenu", function (e) {
+          if (brush.rightVocabMode || (brush._rightHandledAt && Date.now() - brush._rightHandledAt < 450)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
 
         // 全局右键监听：在原文、题干、选项或选词填空词库上右键，立即标记生词并计入单词本
         document.getElementById("workspaceBody").addEventListener("contextmenu", function (e) {
@@ -8728,7 +8807,7 @@
           refreshAllVocabHighlightsInDOM(container);
           container.querySelectorAll(".para-en, .qu-stem-en, .opt-txt-en").forEach(function (scopeEl) {
             scopeEl.addEventListener("mousedown", function (e) {
-              if (e.button !== 0) return;
+              if (e.button !== 0 && e.button !== 2) return;
               if (e.target.closest && e.target.closest(".cloze-slot")) return;
               // 模考盲听遮罩未掀开时，点击先掀开段落，不盲划遮罩文字
               if (state.immersive && this.closest && this.closest(".blur-mode")) {
@@ -8739,13 +8818,33 @@
               if (!tok || !this.contains(tok)) return;
               e.preventDefault();
               e.stopPropagation();
-              clearCustomTokenSelection();
               var idx = parseInt(tok.dataset.widx, 10);
               if (isNaN(idx)) idx = 0;
+
+              if (e.button === 2) {
+                var hasMultiSel = tok.classList.contains("custom-selected") && this.querySelectorAll(".w-tok.custom-selected").length > 1;
+                brush.active = true;
+                brush.paraEl = this;
+                brush.startIdx = idx;
+                brush.endIdx = idx;
+                brush.markMode = false;
+                brush.rightVocabMode = true;
+                brush.preserveExisting = hasMultiSel;
+                if (!hasMultiSel) {
+                  clearCustomTokenSelection();
+                  this.classList.add("vocab-brushing");
+                  paintBrushRange();
+                }
+                return;
+              }
+
+              clearCustomTokenSelection();
               brush.active = true;
               brush.paraEl = this;
               brush.startIdx = idx;
               brush.endIdx = idx;
+              brush.rightVocabMode = false;
+              brush.preserveExisting = false;
               brush.markMode = !!(state.markMode && getMarkScope(this));
               paintBrushRange();
             });
@@ -10321,7 +10420,7 @@
               '<div class="studio-card">' +
                 '<div class="sc-head">' +
                   '<h2>' + t('Section B · 长篇阅读原文 (Paragraphs A–' + paraOpts[paraOpts.length - 1] + ')', 'Section B · Long Passage Matching (Paras A–' + paraOpts[paraOpts.length - 1] + ')') + '</h2>' +
-                  '<span style="font-size:12px;color:var(--text-muted);">' + t('左键点选查词 · 右键单词标记并计入生词本', 'Left-click lookup · Right-click save vocab') + '</span>' +
+                  '<span style="font-size:12px;color:var(--text-muted);">' + t('左键点选查词 · 右键点词/拖选词句加入生词本', 'Left-click lookup · Right-click/drag save vocab') + '</span>' +
                 '</div>' +
                 '<div class="sc-body">' + passageHtml + '</div>' +
               '</div>' +
@@ -10398,7 +10497,7 @@
               '<div class="studio-card">' +
                 '<div class="sc-head">' +
                   '<h2>' + t('Section C · 仔细阅读 Passage ' + passageNo + ' 原文', 'Section C · Careful Reading Passage ' + passageNo) + '</h2>' +
-                  '<span style="font-size:12px;color:var(--text-muted);">' + t('左键点选查词 · 右键单词标记并计入生词本', 'Left-click lookup · Right-click save vocab') + '</span>' +
+                  '<span style="font-size:12px;color:var(--text-muted);">' + t('左键点选查词 · 右键点词/拖选词句加入生词本', 'Left-click lookup · Right-click/drag save vocab') + '</span>' +
                 '</div>' +
                 '<div class="sc-body">' + passageHtml + '</div>' +
               '</div>' +
@@ -10976,7 +11075,7 @@
                 '<div class="v-card">' +
                   '<div>' +
                     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">' +
-                      '<span class="vc-word">' + esc(v.word) + '</span>' +
+                      '<span class="vc-word' + ((v.word || "").length > 36 ? ' is-sentence' : '') + '">' + esc(v.word) + '</span>' +
                       '<div style="display:flex;gap:4px;flex-shrink:0;">' +
                         '<button class="tp-act-btn" data-vspeak="' + esc(v.word) + '">' + t('发音', 'Speak') + '</button>' +
                         (v.pid ? '<button class="tp-act-btn" data-vgoto-idx="' + idx + '">' + t('原卷', 'Source') + '</button>' : '') +
