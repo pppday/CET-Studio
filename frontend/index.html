@@ -5672,11 +5672,11 @@
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="F">F</kbd></div>
             </div>
             <div class="keys-row" data-key-row="H">
-              <div class="keys-desc">切换查词 / 标注模式<small>标注态点击或拖选正文、题干、选项单词画重点，再点擦除</small></div>
+              <div class="keys-desc">循环切换：查词 → 标注 → 手写<small>一键在划词翻译、荧光笔重点标注、自由手写墨迹间切换</small></div>
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="H">H</kbd></div>
             </div>
             <div class="keys-row" data-key-row="P">
-              <div class="keys-desc">开启 / 退出手写墨迹笔<small>支持墨黑/朱红压感笔迹、橡皮擦 (E) 与撤销 (Ctrl+Z)，按小节自动保存</small></div>
+              <div class="keys-desc">直达 / 退出手写墨迹笔<small>支持墨黑/朱红压感笔迹、橡皮擦 (E) 与撤销 (Ctrl+Z)，按小节自动保存</small></div>
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="P">P</kbd></div>
             </div>
             <div class="keys-row" data-key-row="Help">
@@ -9562,11 +9562,11 @@
           syncInkDockUI();
           if (!silent) {
             if (state.inkMode) {
-              toast(t("已开启手写笔：直接在卷面自由批注（P 键退出 · E 橡皮 · Ctrl+Z 撤销）", "Handwriting pen ON (P exit · E eraser · Ctrl+Z undo)"));
+              toast(t("已切至手写笔：直接在卷面自由批注（H 切换 · E 橡皮 · Ctrl+Z 撤销）", "Handwriting pen ON (H cycle · E eraser · Ctrl+Z undo)"));
             } else if (state.markMode) {
               toast(t("已切至标注模式：点击或拖选正文、题干、选项单词画重点（H 键切换）", "Mark mode ON: click or drag words anywhere to highlight (H)"));
             } else {
-              toast(t("已切回查词模式（H 标注 · P 手写）", "Lookup mode ON (H Mark · P Pen)"));
+              toast(t("已切回查词模式（H 键循环切换：查词 / 标注 / 手写）", "Lookup mode ON (H cycles Lookup / Mark / Pen)"));
             }
           }
         }
@@ -9951,9 +9951,9 @@
           var toolSegHtml =
             '<div class="vt-seg vt-tool-seg' + (state.markMode ? ' is-mark-on' : '') + (state.inkMode ? ' is-ink-on' : '') + (hasSecMarks ? ' has-marks' : '') + (hasSecInk ? ' has-ink' : '') + '" id="vtMarkGroup">' +
               '<span class="vt-seg-thumb" aria-hidden="true"></span>' +
-              '<button type="button" class="vt-seg-btn' + (!state.markMode && !state.inkMode ? ' active' : '') + '" id="vtModeLookup" data-tool="lookup" title="' + t("点词/拖选查翻译 (快捷键 H)", "Word Lookup (Shortcut H)") + '">' + t("查词", "Lookup") + '</button>' +
-              '<button type="button" class="vt-seg-btn' + (state.markMode ? ' active' : '') + '" id="vtMarkMode" data-tool="mark" title="' + t("点词/拖选画重点，再点擦除 (快捷键 H)", "Highlight Mode (Shortcut H)") + '"><span class="vt-mark-label">' + t("标注", "Mark") + '</span></button>' +
-              '<button type="button" class="vt-seg-btn' + (state.inkMode ? ' active' : '') + '" id="vtInkMode" data-tool="ink" title="' + t("卷面自由手写墨迹 (快捷键 P · E 橡皮 · Ctrl+Z 撤销)", "Handwriting Pen (Shortcut P · E Eraser · Ctrl+Z Undo)") + '"><svg class="vt-ink-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.6 2.4a1.6 1.6 0 0 1 2.2 2.2L5.9 12.5 2.5 13.5l1-3.4 8.1-7.7Z"/><path d="M9.8 4.2l2.2 2.2"/></svg>' + t("手写", "Pen") + '<span class="vt-ink-badge" aria-hidden="true"></span></button>' +
+              '<button type="button" class="vt-seg-btn' + (!state.markMode && !state.inkMode ? ' active' : '') + '" id="vtModeLookup" data-tool="lookup" title="' + t("点词/拖选查翻译 (H 循环切换)", "Word Lookup (H to cycle)") + '">' + t("查词", "Lookup") + '</button>' +
+              '<button type="button" class="vt-seg-btn' + (state.markMode ? ' active' : '') + '" id="vtMarkMode" data-tool="mark" title="' + t("点词/拖选画重点，再点擦除 (H 循环切换)", "Highlight Mode (H to cycle)") + '"><span class="vt-mark-label">' + t("标注", "Mark") + '</span></button>' +
+              '<button type="button" class="vt-seg-btn' + (state.inkMode ? ' active' : '') + '" id="vtInkMode" data-tool="ink" title="' + t("卷面自由手写墨迹 (H 循环切换 · E 橡皮 · Ctrl+Z 撤销)", "Handwriting Pen (H to cycle · E Eraser · Ctrl+Z Undo)") + '"><svg class="vt-ink-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.6 2.4a1.6 1.6 0 0 1 2.2 2.2L5.9 12.5 2.5 13.5l1-3.4 8.1-7.7Z"/><path d="M9.8 4.2l2.2 2.2"/></svg>' + t("手写", "Pen") + '<span class="vt-ink-badge" aria-hidden="true"></span></button>' +
               '<button type="button" class="vt-seg-clear" id="vtClearMarks" title="' + t("清空本节标注", "Clear section marks") + '" aria-label="' + t("清空本节标注", "Clear section marks") + '">✕</button>' +
             '</div>';
 
@@ -12295,11 +12295,10 @@
             setToolMode(state.inkMode ? "lookup" : "ink");
             return;
           }
-          if ((e.key === "h" || e.key === "H") && !e.ctrlKey && !e.metaKey && !e.altKey &&
-              state.tab === "studio" && !state.showLanding &&
-              (state.part === "listening" || state.part === "reading")) {
+          if ((e.key === "h" || e.key === "H") && !e.ctrlKey && !e.metaKey && !e.altKey && canUseInkNow()) {
             e.preventDefault();
-            setToolMode(state.markMode ? "lookup" : "mark");
+            var nextTool = state.inkMode ? "lookup" : (state.markMode ? "ink" : "mark");
+            setToolMode(nextTool);
             return;
           }
           if ((e.key === "b" || e.key === "B") && !state.immersive) {
