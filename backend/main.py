@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import json
 import hmac
@@ -113,10 +114,13 @@ def sanitize_store(raw: Any) -> Dict[str, Any]:
             if not isinstance(qk, str) or len(qk) > 40 or not isinstance(qv, dict):
                 continue
             entry = {}
-            for sk in ("s", "A", "B", "C", "D"):
-                arr = qv.get(sk)
+            for sk, arr in list(qv.items())[:30]:
+                if not isinstance(sk, str):
+                    continue
+                if sk not in ("s", "A", "B", "C", "D") and not re.fullmatch(r"p(?:[A-Z]|\d{1,2})", sk):
+                    continue
                 if isinstance(arr, list):
-                    nums = sorted({int(x) for x in arr if isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 400})[:200]
+                    nums = sorted({int(x) for x in arr if isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 800})[:200]
                     if nums:
                         entry[sk] = nums
             if entry:
@@ -191,7 +195,11 @@ def merge_two_stores(cloud: Dict[str, Any], incoming: Dict[str, Any]) -> Dict[st
 
     out["theme"] = inc.get("theme") or c.get("theme") or "light"
     out["sbCollapsed"] = bool(inc.get("sbCollapsed", c.get("sbCollapsed", False)))
-    out["marks"] = {**c.get("marks", {}), **inc.get("marks", {})}
+    merged_marks = dict(c.get("marks", {}))
+    for mk, mv in inc.get("marks", {}).items():
+        if isinstance(mv, dict):
+            merged_marks[mk] = {**merged_marks.get(mk, {}), **mv}
+    out["marks"] = merged_marks
     return out
 
 def hash_password(password: str, salt: Optional[str] = None) -> str:

@@ -872,25 +872,233 @@
     .view-toggles {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .vt-chip {
       border: 1px solid var(--border-hairline);
       background: var(--bg-surface);
       color: var(--text-secondary);
-      padding: 5px 10px;
-      border-radius: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.12s;
+      transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .vt-chip:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .vt-chip:active { transform: scale(0.97); }
     .vt-chip.on {
       background: var(--ink-accent);
       border-color: var(--ink-accent);
       color: var(--ink-accent-fg);
+    }
+
+    /* 苹果风分组滑动胶囊（工具切换 + 视图切换） */
+    .vt-seg {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(20, 20, 19, 0.055);
+      border: 1px solid rgba(20, 20, 19, 0.065);
+      gap: 1px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    [data-theme="dark"] .vt-seg {
+      background: rgba(255, 255, 255, 0.065);
+      border-color: rgba(255, 255, 255, 0.085);
+    }
+    .vt-seg-thumb {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      box-shadow: 0 1px 3px rgba(20, 20, 19, 0.11), 0 0 0 0.5px rgba(20, 20, 19, 0.04);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.34, 1.42, 0.64, 1),
+                  width 0.28s cubic-bezier(0.34, 1.42, 0.64, 1),
+                  background 0.22s ease,
+                  box-shadow 0.22s ease,
+                  opacity 0.14s ease;
+    }
+    .vt-seg-thumb.ready { opacity: 1; }
+    [data-theme="dark"] .vt-seg-thumb {
+      background: #2b2a27;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+    }
+    .vt-tool-seg.is-mark-on .vt-seg-thumb {
+      background: linear-gradient(180deg, #fff9db 0%, #fef0a5 100%);
+      box-shadow: 0 1px 4px rgba(202, 138, 4, 0.24), inset 0 0 0 1px rgba(217, 165, 20, 0.42);
+    }
+    [data-theme="dark"] .vt-tool-seg.is-mark-on .vt-seg-thumb {
+      background: rgba(250, 204, 21, 0.22);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(250, 204, 21, 0.44);
+    }
+    .vt-seg-btn {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.25;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.18s ease, transform 0.12s ease;
+    }
+    .vt-seg-btn:hover { color: var(--text-primary); }
+    .vt-seg-btn:active { transform: scale(0.96); }
+    .vt-seg-btn.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .vt-tool-seg.is-mark-on .vt-seg-btn[data-tool="mark"].active {
+      color: #784905;
+    }
+    [data-theme="dark"] .vt-tool-seg.is-mark-on .vt-seg-btn[data-tool="mark"].active {
+      color: #fde047;
+    }
+    .vt-mark-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #eab308;
+      box-shadow: 0 0 0 1.5px rgba(234, 179, 8, 0.22);
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease;
+    }
+    .vt-tool-seg.is-mark-on .vt-mark-dot {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+    }
+
+    /* 胶囊尾部平滑展开的迷你清除图标（有标注才优雅滑出，无标注 0 占位） */
+    .vt-seg-clear {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 0;
+      width: 0;
+      height: 22px;
+      padding: 0;
+      margin: 0;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      transform: scale(0.7);
+      transition: max-width 0.24s cubic-bezier(0.34, 1.35, 0.64, 1),
+                  width 0.24s cubic-bezier(0.34, 1.35, 0.64, 1),
+                  margin 0.24s ease,
+                  opacity 0.2s ease,
+                  transform 0.24s cubic-bezier(0.34, 1.35, 0.64, 1),
+                  background-color 0.15s ease,
+                  color 0.15s ease;
+    }
+    .vt-tool-seg.has-marks .vt-seg-clear {
+      max-width: 24px;
+      width: 22px;
+      margin-left: 2px;
+      margin-right: 1px;
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+    .vt-seg-clear:hover {
+      background: rgba(225, 29, 72, 0.12);
+      color: #e11d48;
+    }
+    .vt-seg-clear:active { transform: scale(0.88); }
+
+    /* 次级轻量开关（全真模考隐藏题干 / 定位原句等） */
+    .vt-soft-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .vt-soft-toggle:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .vt-soft-toggle:active { transform: scale(0.97); }
+    .vt-soft-toggle.on {
+      background: rgba(20, 20, 19, 0.065);
+      border-color: rgba(20, 20, 19, 0.2);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    [data-theme="dark"] .vt-soft-toggle.on {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: var(--text-primary);
+    }
+    .vt-soft-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .vt-soft-toggle.on .vt-soft-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.22);
+    }
+    .vt-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-hairline);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+    /* 全栏唯一深墨色主 CTA 按钮 */
+    .vt-cta-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--ink-accent);
+      background: var(--ink-accent);
+      color: var(--ink-accent-fg);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px -4px rgba(20, 20, 19, 0.45);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, opacity 0.15s ease;
+    }
+    .vt-cta-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px -6px rgba(20, 20, 19, 0.5);
+    }
+    .vt-cta-primary:active {
+      transform: scale(0.97);
+      box-shadow: 0 1px 4px -2px rgba(20, 20, 19, 0.4);
     }
 
     /* ==================== 主工作区内容 ==================== */
@@ -1101,7 +1309,9 @@
     [data-theme="dark"] .w-tok.u-mark, [data-theme="dark"] .w-sep.u-mark-sep {
       background-image: linear-gradient(transparent 52%, rgba(250, 204, 21, 0.38) 52%);
     }
-    body.mark-mode .qu-stem-en .w-tok, body.mark-mode .opt-txt-en .w-tok { cursor: crosshair; }
+    body.mark-mode .qu-stem-en .w-tok,
+    body.mark-mode .opt-txt-en .w-tok,
+    body.mark-mode .para-en[data-mark-qid] .w-tok { cursor: crosshair; }
 
     .para-zh {
       margin-top: 10px;
@@ -1123,6 +1333,19 @@
     .blur-mode .para-block.revealed .para-en,
     .blur-mode .para-block.revealed .para-zh {
       filter: none;
+    }
+    /* 模考模式防误滑剧透：仅点击段落才掀开，悬停不剧透 */
+    body.immersive-exam .blur-mode .para-block:not(.revealed) {
+      cursor: pointer;
+    }
+    body.immersive-exam .blur-mode .para-block:not(.revealed):hover .para-en,
+    body.immersive-exam .blur-mode .para-block:not(.revealed):hover .para-zh {
+      filter: blur(6px);
+    }
+    body.immersive-exam .blur-mode .para-block:not(.revealed) .para-idx::after {
+      content: " · 点击掀开";
+      font-weight: 400;
+      opacity: 0.72;
     }
 
     /* 段落顶栏非侵入式定位指示器（位于 .para-top 内部，绝不挤压或移动原文句子） */
@@ -5084,7 +5307,7 @@
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="F">F</kbd></div>
             </div>
             <div class="keys-row" data-key-row="H">
-              <div class="keys-desc">开启 / 关闭题目标注模式<small>点击或拖选题干、选项中的单词画重点，再点擦除</small></div>
+              <div class="keys-desc">切换查词 / 标注模式<small>标注态点击或拖选正文、题干、选项单词画重点，再点擦除</small></div>
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="H">H</kbd></div>
             </div>
             <div class="keys-row" data-key-row="Help">
@@ -5575,6 +5798,12 @@
               }
             }
           });
+          var mergedMarks = Object.assign({}, a.marks);
+          Object.keys(b.marks || {}).forEach(function (mk) {
+            if (b.marks[mk] && typeof b.marks[mk] === "object") {
+              mergedMarks[mk] = Object.assign({}, mergedMarks[mk] || {}, b.marks[mk]);
+            }
+          });
           return normalizeStoreObj({
             answers: Object.assign({}, a.answers, b.answers),
             wrong: Object.assign({}, a.wrong, b.wrong),
@@ -5584,7 +5813,7 @@
             checkedMap: Object.assign({}, a.checkedMap, b.checkedMap),
             theme: b.theme || a.theme || "light",
             sbCollapsed: b.sbCollapsed != null ? b.sbCollapsed : a.sbCollapsed,
-            marks: Object.assign({}, a.marks, b.marks)
+            marks: mergedMarks
           });
         }
 
@@ -5641,6 +5870,8 @@
           checkedMap: store.checkedMap, // 记录已手动点击「检查答案」的模块 key（持久化）
           examHideStem: false,
           markMode: false,
+          preImmersiveSnap: null,
+          preListenExamSnap: null,
           examSubmitted: false,
           dictShowAns: false,
           showModelEssay: false,    // 写作阶段默认隐藏范文，写完后可一键展开对照
@@ -6366,17 +6597,31 @@
 
         function enterImmersiveExamMode() {
           if (state.showLanding) setLandingVisible(false);
+          captureSegPos("vtMarkGroup");
+          captureSegPos("vtViewSeg");
+          if (!state.immersive) {
+            state.preImmersiveSnap = {
+              langView: state.langView,
+              markMode: state.markMode,
+              examHideStem: state.examHideStem
+            };
+          }
           state.examTimerSec = getExamStdMinutes() * 60;
           state.tab = "studio";
           state.immersive = true;
           state.sbMobileOpen = false;
-          state.langView = "en";
+          state.langView = "blur";
+          state.examHideStem = true;
+          state.markMode = true;
           state.showModelEssay = false;
           state.showTransRef = false;
           state.activeLocQ = null;
           state.hlLocator = false;
+          if (typeof popover !== "undefined" && popover) popover.style.display = "none";
+          clearCustomTokenSelection();
           document.body.classList.remove("sb-mobile-open");
           document.body.classList.add("immersive-exam");
+          document.body.classList.add("mark-mode");
 
           if (state.part === "overview" || state.part === "pdf") {
             state.part = "listening";
@@ -6385,15 +6630,28 @@
           updateImmersiveHudProgress();
           startImmersiveTimer();
           renderMainBody();
-          toast(t("已开启 " + getExamStdMinutes() + " 分钟" + getExamLabel() + "标准模考（完成后点右上角「交卷阅卷」）", "Started " + getExamStdMinutes() + "-min " + getExamCode() + " Mock Exam (click Submit & Grade when finished)"));
+          toast(t("已进入" + getExamLabel() + "考场模考：默认盲听遮罩 + 标注模式（可手动切换，完成后点「交卷阅卷」）", "Started " + getExamCode() + " Mock Exam: Blind Mask + Mark Mode enabled"));
+        }
+
+        function restorePreImmersivePrefs() {
+          if (state.preImmersiveSnap) {
+            state.langView = state.preImmersiveSnap.langView;
+            state.markMode = !!state.preImmersiveSnap.markMode;
+            state.examHideStem = !!state.preImmersiveSnap.examHideStem;
+            state.preImmersiveSnap = null;
+            document.body.classList.toggle("mark-mode", state.markMode);
+          }
         }
 
         function exitImmersiveExamMode() {
+          captureSegPos("vtMarkGroup");
+          captureSegPos("vtViewSeg");
           state.immersive = false;
           document.body.classList.remove("immersive-exam");
           stopImmersiveTimer();
+          restorePreImmersivePrefs();
           renderMainBody();
-          toast(t("已退出模考模式", "Exited Mock Exam mode"));
+          toast(t("已退出模考模式，恢复练习设置", "Exited Mock Exam mode"));
         }
 
         function submitAndGradeFullExam(autoTriggered) {
@@ -6421,6 +6679,7 @@
             state.immersive = false;
             document.body.classList.remove("immersive-exam");
           }
+          restorePreImmersivePrefs();
 
           // 1) 解锁本卷所有模块的答案与四维解析，并归档错题
           for (var cIdx = 0; cIdx < CHAPTERS.length; cIdx++) {
@@ -8131,8 +8390,67 @@
           }
         });
 
+        var _segPrevPos = {};
+
+        function captureSegPos(segId) {
+          var seg = document.getElementById(segId);
+          if (!seg) return;
+          var activeBtn = seg.querySelector(".vt-seg-btn.active");
+          if (activeBtn && activeBtn.offsetWidth > 0) {
+            _segPrevPos[segId] = { left: activeBtn.offsetLeft, width: activeBtn.offsetWidth };
+          }
+        }
+
+        function positionSegThumb(segEl, animateFromPrev) {
+          if (!segEl) return;
+          var thumb = segEl.querySelector(".vt-seg-thumb");
+          var activeBtn = segEl.querySelector(".vt-seg-btn.active");
+          if (!thumb || !activeBtn) return;
+          var targetLeft = activeBtn.offsetLeft;
+          var targetWidth = activeBtn.offsetWidth;
+          if (!targetWidth) return;
+          var prev = animateFromPrev && segEl.id ? _segPrevPos[segEl.id] : null;
+          if (prev && (prev.left !== targetLeft || prev.width !== targetWidth)) {
+            delete _segPrevPos[segEl.id];
+            thumb.style.transition = "none";
+            thumb.style.transform = "translateX(" + prev.left + "px)";
+            thumb.style.width = prev.width + "px";
+            thumb.classList.add("ready");
+            void thumb.offsetWidth;
+            thumb.style.transition = "";
+            thumb.style.transform = "translateX(" + targetLeft + "px)";
+            thumb.style.width = targetWidth + "px";
+          } else {
+            if (segEl.id) delete _segPrevPos[segEl.id];
+            if (!thumb.classList.contains("ready")) {
+              thumb.style.transition = "none";
+              thumb.style.transform = "translateX(" + targetLeft + "px)";
+              thumb.style.width = targetWidth + "px";
+              thumb.classList.add("ready");
+              void thumb.offsetWidth;
+              thumb.style.transition = "";
+            } else {
+              thumb.style.transform = "translateX(" + targetLeft + "px)";
+              thumb.style.width = targetWidth + "px";
+            }
+          }
+        }
+
+        function syncAllSegThumbs(animateFromPrev) {
+          document.querySelectorAll("#viewToggles .vt-seg").forEach(function (seg) {
+            positionSegThumb(seg, animateFromPrev);
+          });
+        }
+
+        window.addEventListener("resize", function () {
+          syncAllSegThumbs(false);
+        });
+
         function getMarkScope(el) {
           if (!el || !el.closest) return null;
+          if (el.dataset && el.dataset.markQid && el.dataset.markKey) {
+            return { qid: el.dataset.markQid, key: el.dataset.markKey };
+          }
           var card = el.closest('[id^="qcard-"]');
           if (!card) return null;
           var m = card.id.match(/^qcard-(\d+)$/);
@@ -8150,11 +8468,43 @@
           return null;
         }
 
+        function getCurrentSectionMarkQids() {
+          var qids = getSectionQNos().map(function (n) { return state.pid + "#" + n; });
+          if (state.part === "listening" && state.listenMode === "intensive") {
+            qids.push(state.pid + "#L" + state.chapIdx);
+          } else if (state.part === "reading") {
+            qids.push(state.pid + "#" + state.readSec);
+          }
+          return qids;
+        }
+
+        function hasMarksInCurrentSection() {
+          var allMarks = (store && store.marks) || {};
+          var qids = getCurrentSectionMarkQids();
+          for (var i = 0; i < qids.length; i++) {
+            var entry = allMarks[qids[i]];
+            if (entry && typeof entry === "object" && Object.keys(entry).length > 0) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function syncMarkClearBtnInPlace() {
+          var grp = document.getElementById("vtMarkGroup");
+          if (!grp) return;
+          grp.classList.toggle("has-marks", hasMarksInCurrentSection());
+        }
+
         function applyUserMarks(root) {
           var host = root || document.getElementById("workspaceBody");
           if (!host || !host.querySelectorAll) return;
           var allMarks = (store && store.marks) || {};
-          host.querySelectorAll('[id^="qcard-"] .qu-stem-en, [id^="qcard-"] .opt-txt-en').forEach(function (scopeEl) {
+          var scopes = host.querySelectorAll('[id^="qcard-"] .qu-stem-en, [id^="qcard-"] .opt-txt-en, .para-en[data-mark-qid]');
+          if (host.matches && host.matches('.para-en[data-mark-qid], .qu-stem-en, .opt-txt-en')) {
+            scopes = [host];
+          }
+          scopes.forEach(function (scopeEl) {
             scopeEl.querySelectorAll(".w-tok.u-mark").forEach(function (el) { el.classList.remove("u-mark"); });
             scopeEl.querySelectorAll(".w-sep.u-mark-sep").forEach(function (el) { el.classList.remove("u-mark-sep"); });
             var sc = getMarkScope(scopeEl);
@@ -8173,6 +8523,7 @@
               if (idxSet[afterIdx] && idxSet[afterIdx + 1]) sep.classList.add("u-mark-sep");
             });
           });
+          syncMarkClearBtnInPlace();
         }
 
         function toggleMarkRange(scopeEl, minIdx, maxIdx) {
@@ -8190,7 +8541,7 @@
             range.forEach(function (idx) { delete curSet[idx]; });
           } else {
             if (!store.marks[sc.qid] && Object.keys(store.marks).length >= 3000) {
-              toast(t("标注数量已达上限（3000 条），可先清理部分标注", "Mark limit reached (3000 questions)"));
+              toast(t("标注数量已达上限（3000 条），可先清理部分标注", "Mark limit reached (3000 scopes)"));
               return;
             }
             var added = false;
@@ -8218,19 +8569,32 @@
             delete store.marks[sc.qid];
           }
           saveStore();
-          applyUserMarks(scopeEl.closest('[id^="qcard-"]'));
+          applyUserMarks(scopeEl.closest('[id^="qcard-"]') || scopeEl.closest('.para-block') || scopeEl);
         }
 
-        function setMarkMode(on) {
+        function setMarkMode(on, silent) {
           state.markMode = !!on;
           document.body.classList.toggle("mark-mode", state.markMode);
           clearCustomTokenSelection();
           if (typeof popover !== "undefined" && popover) popover.style.display = "none";
-          renderSubToolbar();
-          if (state.markMode) {
-            toast(t("已开启标注模式：点击或拖选题干、选项中的单词画重点，再点一次擦除（H 键切换）", "Mark mode ON: click or drag words in stems/options to highlight, click again to erase (H)"));
+          var grp = document.getElementById("vtMarkGroup");
+          if (grp) {
+            grp.classList.toggle("is-mark-on", state.markMode);
+            var bLook = document.getElementById("vtModeLookup");
+            var bMark = document.getElementById("vtMarkMode");
+            if (bLook) bLook.classList.toggle("active", !state.markMode);
+            if (bMark) bMark.classList.toggle("active", state.markMode);
+            syncMarkClearBtnInPlace();
+            positionSegThumb(grp, false);
           } else {
-            toast(t("已关闭标注模式", "Mark mode OFF"));
+            renderSubToolbar();
+          }
+          if (!silent) {
+            if (state.markMode) {
+              toast(t("已切至标注模式：点击或拖选正文、题干、选项单词画重点（H 键切换）", "Mark mode ON: click or drag words anywhere to highlight (H)"));
+            } else {
+              toast(t("已切回查词模式（H 键切换）", "Lookup mode ON (H)"));
+            }
           }
         }
 
@@ -8240,6 +8604,11 @@
             scopeEl.addEventListener("mousedown", function (e) {
               if (e.button !== 0) return;
               if (e.target.closest && e.target.closest(".cloze-slot")) return;
+              // 模考盲听遮罩未掀开时，点击先掀开段落，不盲划遮罩文字
+              if (state.immersive && this.closest && this.closest(".blur-mode")) {
+                var pBlock = this.closest(".para-block");
+                if (pBlock && !pBlock.classList.contains("revealed")) return;
+              }
               var tok = e.target.closest ? e.target.closest(".w-tok") : null;
               if (!tok || !this.contains(tok)) return;
               e.preventDefault();
@@ -8251,7 +8620,7 @@
               brush.paraEl = this;
               brush.startIdx = idx;
               brush.endIdx = idx;
-              brush.markMode = !!(state.markMode && (this.classList.contains("qu-stem-en") || this.classList.contains("opt-txt-en")));
+              brush.markMode = !!(state.markMode && getMarkScope(this));
               paintBrushRange();
             });
           });
@@ -8264,7 +8633,13 @@
           });
 
           container.querySelectorAll(".para-block").forEach(function (pb) {
-            pb.onclick = function () { this.classList.toggle("revealed"); };
+            pb.onclick = function (e) {
+              if (!this.closest(".blur-mode")) return;
+              if (this.classList.contains("revealed") && e && e.target && e.target.closest && e.target.closest(".para-en .w-tok")) {
+                return;
+              }
+              this.classList.toggle("revealed");
+            };
           });
           if (!state.paraZhCache) state.paraZhCache = {};
           container.querySelectorAll("[data-auto-zh]").forEach(function (zhEl) {
@@ -8537,8 +8912,14 @@
           var pHtml = "";
           var tHtml = "";
           var secChecked = isCurrentSectionChecked();
-          var markChipHtml = '<button class="vt-chip ' + (state.markMode ? "on" : "") + '" id="vtMarkMode" title="' + t("快捷键 H", "Shortcut H") + '">🖍 ' + t("标注", "Mark") + '</button>' +
-            (state.markMode ? '<button class="vt-chip" id="vtClearMarks">' + t("清空标注", "Clear Marks") + '</button>' : '');
+          var hasSecMarks = hasMarksInCurrentSection();
+          var toolSegHtml =
+            '<div class="vt-seg vt-tool-seg' + (state.markMode ? ' is-mark-on' : '') + (hasSecMarks ? ' has-marks' : '') + '" id="vtMarkGroup">' +
+              '<span class="vt-seg-thumb" aria-hidden="true"></span>' +
+              '<button type="button" class="vt-seg-btn' + (!state.markMode ? ' active' : '') + '" id="vtModeLookup" data-tool="lookup" title="' + t("点词/拖选查翻译 (快捷键 H)", "Word Lookup (Shortcut H)") + '">' + t("查词", "Lookup") + '</button>' +
+              '<button type="button" class="vt-seg-btn' + (state.markMode ? ' active' : '') + '" id="vtMarkMode" data-tool="mark" title="' + t("点词/拖选画重点，再点擦除 (快捷键 H)", "Highlight Mode (Shortcut H)") + '"><span class="vt-mark-dot" aria-hidden="true"></span>' + t("标注", "Mark") + '</button>' +
+              '<button type="button" class="vt-seg-clear" id="vtClearMarks" title="' + t("清空本节标注", "Clear section marks") + '" aria-label="' + t("清空本节标注", "Clear section marks") + '">✕</button>' +
+            '</div>';
 
           if (state.part === "listening") {
             pHtml += '<button class="mode-pill ' + (state.listenMode === "intensive" ? "active" : "") + '" data-lmode="intensive">' + t("双语精听", "Intensive Study") + '</button>';
@@ -8546,32 +8927,39 @@
             pHtml += '<button class="mode-pill ' + (state.listenMode === "dictation" ? "active" : "") + '" data-lmode="dictation">' + t("核心词听写", "Dictation") + '</button>';
 
             if (state.listenMode === "intensive") {
-              tHtml += markChipHtml;
-              tHtml += '<button class="vt-chip ' + (state.langView === "en" ? "on" : "") + '" data-lv="en">' + t("纯英文", "English Only") + '</button>';
-              tHtml += '<button class="vt-chip ' + (state.langView === "bilingual" ? "on" : "") + '" data-lv="bilingual">' + t("中英双语", "Bilingual") + '</button>';
-              tHtml += '<button class="vt-chip ' + (state.langView === "blur" ? "on" : "") + '" data-lv="blur">' + t("盲听遮罩", "Blind Mask") + '</button>';
+              tHtml += toolSegHtml;
+              tHtml +=
+                '<div class="vt-seg vt-view-seg" id="vtViewSeg">' +
+                  '<span class="vt-seg-thumb" aria-hidden="true"></span>' +
+                  '<button type="button" class="vt-seg-btn' + (state.langView === "en" ? " active" : "") + '" data-lv="en">' + t("纯英文", "English") + '</button>' +
+                  '<button type="button" class="vt-seg-btn' + (state.langView === "bilingual" ? " active" : "") + '" data-lv="bilingual">' + t("双语", "Bilingual") + '</button>' +
+                  '<button type="button" class="vt-seg-btn' + (state.langView === "blur" ? " active" : "") + '" data-lv="blur">' + t("盲听遮罩", "Blind Mask") + '</button>' +
+                '</div>';
+              tHtml += '<span class="vt-sep" aria-hidden="true"></span>';
               if (secChecked) {
                 var locOnL = state.activeLocQ != null || state.hlLocator;
                 var locLabelL = state.activeLocQ != null ? t("✕ 关闭 Q" + state.activeLocQ + " 定位", "✕ Clear Q" + state.activeLocQ) : t("定位原句", "Locate Source");
-                tHtml += '<button class="vt-chip ' + (locOnL ? "on" : "") + '" id="vtHlLoc">' + locLabelL + '</button>';
+                tHtml += '<button type="button" class="vt-soft-toggle' + (locOnL ? " on" : "") + '" id="vtHlLoc"><span class="vt-soft-dot" aria-hidden="true"></span>' + locLabelL + '</button>';
               }
               if (!secChecked) {
-                tHtml += '<button class="vt-chip on" id="vtCheckSecAns">' + t("✓ 检查答案", "✓ Check Answers") + '</button>';
+                tHtml += '<button type="button" class="vt-cta-primary" id="vtCheckSecAns">' + t("✓ 检查答案", "✓ Check Answers") + '</button>';
               } else {
-                tHtml += '<button class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
+                tHtml += '<button type="button" class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
               }
             } else if (state.listenMode === "exam") {
-              tHtml += markChipHtml;
-              tHtml += '<button class="vt-chip ' + (state.examHideStem ? "on" : "") + '" id="vtHideStem">' + t("盲听隐藏题干", "Hide Stems") + '</button>';
-              tHtml += '<button class="vt-chip" id="vtResetPaper">' + t("重置作答", "Reset Paper") + '</button>';
+              tHtml += toolSegHtml;
+              tHtml += '<button type="button" class="vt-soft-toggle' + (state.examHideStem ? " on" : "") + '" id="vtHideStem"><span class="vt-soft-dot" aria-hidden="true"></span>' + t("隐藏题干", "Hide Stems") + '</button>';
+              tHtml += '<button type="button" class="vt-chip" id="vtResetPaper">' + t("重置作答", "Reset") + '</button>';
+              tHtml += '<span class="vt-sep" aria-hidden="true"></span>';
               if (!secChecked) {
-                tHtml += '<button class="vt-chip on" id="vtCheckSecAns">' + t("✓ 检查答案", "✓ Check Answers") + '</button>';
+                tHtml += '<button type="button" class="vt-cta-primary" id="vtCheckSecAns">' + t("✓ 检查答案", "✓ Check Answers") + '</button>';
               } else {
-                tHtml += '<button class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
+                tHtml += '<button type="button" class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
               }
             } else if (state.listenMode === "dictation") {
-              tHtml += '<button class="vt-chip on" id="vtCheckDict">' + t("批改拼写 (Enter)", "Check Spelling (Enter)") + '</button>';
-              tHtml += '<button class="vt-chip ' + (state.dictShowAns ? "on" : "") + '" id="vtShowDictAns">' + t("显示答案", "Show Answers") + '</button>';
+              tHtml += '<button type="button" class="vt-soft-toggle' + (state.dictShowAns ? " on" : "") + '" id="vtShowDictAns"><span class="vt-soft-dot" aria-hidden="true"></span>' + t("显示答案", "Show Answers") + '</button>';
+              tHtml += '<span class="vt-sep" aria-hidden="true"></span>';
+              tHtml += '<button type="button" class="vt-cta-primary" id="vtCheckDict">' + t("批改拼写 (Enter)", "Check Spelling (Enter)") + '</button>';
             }
           } else if (state.part === "reading") {
             pHtml += '<button class="mode-pill ' + (state.readSec === "secA" ? "active" : "") + '" data-rsec="secA">' + t("选词填空 26–35", "Banked Cloze 26–35") + '</button>';
@@ -8579,36 +8967,76 @@
             pHtml += '<button class="mode-pill ' + (state.readSec === "secC1" ? "active" : "") + '" data-rsec="secC1">' + t("仔细阅读一 46–50", "Careful Reading 1 (46–50)") + '</button>';
             pHtml += '<button class="mode-pill ' + (state.readSec === "secC2" ? "active" : "") + '" data-rsec="secC2">' + t("仔细阅读二 51–55", "Careful Reading 2 (51–55)") + '</button>';
 
+            tHtml += toolSegHtml;
             if (state.readSec !== "secA") {
-              tHtml += markChipHtml;
-              tHtml += '<button class="vt-chip ' + (state.langView === "en" ? "on" : "") + '" data-lv="en">' + t("纯英文", "English Only") + '</button>';
-              tHtml += '<button class="vt-chip ' + (state.langView === "bilingual" ? "on" : "") + '" data-lv="bilingual">' + t("中英双语", "Bilingual") + '</button>';
+              var readLv = state.langView === "bilingual" ? "bilingual" : "en";
+              tHtml +=
+                '<div class="vt-seg vt-view-seg" id="vtViewSeg">' +
+                  '<span class="vt-seg-thumb" aria-hidden="true"></span>' +
+                  '<button type="button" class="vt-seg-btn' + (readLv === "en" ? " active" : "") + '" data-lv="en">' + t("纯英文", "English") + '</button>' +
+                  '<button type="button" class="vt-seg-btn' + (readLv === "bilingual" ? " active" : "") + '" data-lv="bilingual">' + t("双语", "Bilingual") + '</button>' +
+                '</div>';
+              tHtml += '<span class="vt-sep" aria-hidden="true"></span>';
               if (secChecked) {
                 var locOnR = state.activeLocQ != null || state.hlLocator;
                 var locLabelR = state.activeLocQ != null ? t("✕ 关闭 Q" + state.activeLocQ + " 定位", "✕ Clear Q" + state.activeLocQ) : t("定位原句", "Locate Source");
-                tHtml += '<button class="vt-chip ' + (locOnR ? "on" : "") + '" id="vtHlLoc">' + locLabelR + '</button>';
+                tHtml += '<button type="button" class="vt-soft-toggle' + (locOnR ? " on" : "") + '" id="vtHlLoc"><span class="vt-soft-dot" aria-hidden="true"></span>' + locLabelR + '</button>';
               }
             } else {
-              tHtml += '<button class="vt-chip" id="vtClearCloze">' + t("清空选词", "Clear Blanks") + '</button>';
+              tHtml += '<button type="button" class="vt-chip" id="vtClearCloze">' + t("清空选词", "Clear Blanks") + '</button>';
+              tHtml += '<span class="vt-sep" aria-hidden="true"></span>';
             }
             if (!secChecked) {
-              tHtml += '<button class="vt-chip on" id="vtCheckSecAns">' + t("✓ 检查答案", "✓ Check Answers") + '</button>';
+              tHtml += '<button type="button" class="vt-cta-primary" id="vtCheckSecAns">' + t("✓ 检查答案", "✓ Check Answers") + '</button>';
             } else {
-              tHtml += '<button class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
+              tHtml += '<button type="button" class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
             }
           }
 
           pillsBox.innerHTML = pHtml;
           togglesBox.innerHTML = tHtml;
+          syncAllSegThumbs(true);
 
           pillsBox.querySelectorAll("[data-lmode]").forEach(function (b) {
-            b.onclick = function () { state.listenMode = this.dataset.lmode; state.activeLocQ = null; renderMainBody(); };
+            b.onclick = function () {
+              var nextMode = this.dataset.lmode;
+              var prevMode = state.listenMode;
+              if (nextMode === prevMode) return;
+              if (nextMode === "exam") {
+                captureSegPos("vtMarkGroup");
+                if (!state.immersive && !state.preListenExamSnap) {
+                  state.preListenExamSnap = { markMode: state.markMode, examHideStem: state.examHideStem };
+                }
+                state.examHideStem = true;
+                state.markMode = true;
+                document.body.classList.add("mark-mode");
+                if (typeof popover !== "undefined" && popover) popover.style.display = "none";
+              } else if (prevMode === "exam") {
+                captureSegPos("vtMarkGroup");
+                if (!state.immersive && state.preListenExamSnap) {
+                  state.markMode = !!state.preListenExamSnap.markMode;
+                  state.examHideStem = !!state.preListenExamSnap.examHideStem;
+                  state.preListenExamSnap = null;
+                  document.body.classList.toggle("mark-mode", state.markMode);
+                }
+              }
+              state.listenMode = nextMode;
+              state.activeLocQ = null;
+              renderMainBody();
+            };
           });
           pillsBox.querySelectorAll("[data-rsec]").forEach(function (b) {
             b.onclick = function () { state.readSec = this.dataset.rsec; state.activeLocQ = null; renderMainBody(); };
           });
           togglesBox.querySelectorAll("[data-lv]").forEach(function (b) {
-            b.onclick = function () { state.langView = this.dataset.lv; renderMainBody(); };
+            b.onclick = function () {
+              var nextLv = this.dataset.lv;
+              if (state.part === "reading" && nextLv === "en" && state.langView === "blur") return;
+              if (nextLv === state.langView) return;
+              captureSegPos("vtViewSeg");
+              state.langView = nextLv;
+              renderMainBody();
+            };
           });
           if (document.getElementById("vtHlLoc")) {
             document.getElementById("vtHlLoc").onclick = function () {
@@ -8646,14 +9074,22 @@
               toast(t("已清空本篇选词填空作答", "Cleared banked cloze answers"));
             };
           }
+          if (document.getElementById("vtModeLookup")) {
+            document.getElementById("vtModeLookup").onclick = function () {
+              if (state.markMode) setMarkMode(false);
+            };
+          }
           if (document.getElementById("vtMarkMode")) {
-            document.getElementById("vtMarkMode").onclick = function () { setMarkMode(!state.markMode); };
+            document.getElementById("vtMarkMode").onclick = function () {
+              if (!state.markMode) setMarkMode(true);
+            };
           }
           if (document.getElementById("vtClearMarks")) {
-            document.getElementById("vtClearMarks").onclick = function () {
+            document.getElementById("vtClearMarks").onclick = function (e) {
+              if (e) e.stopPropagation();
               if (!store.marks) store.marks = {};
-              getSectionQNos().forEach(function (n) {
-                delete store.marks[state.pid + "#" + n];
+              getCurrentSectionMarkQids().forEach(function (qid) {
+                delete store.marks[qid];
               });
               saveStore();
               applyUserMarks();
@@ -8964,7 +9400,7 @@
                   '</div>' +
                   (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(p.en) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
                 '</div>' +
-                '<div class="para-en">' + tokenizeInteractiveEnglish(p.en, locSnippets) + '</div>' +
+                '<div class="para-en" data-mark-qid="' + esc(state.pid + "#L" + state.chapIdx) + '" data-mark-key="p' + p.p + '">' + tokenizeInteractiveEnglish(p.en, locSnippets) + '</div>' +
                 (state.langView !== "en" && p.zh ? '<div class="para-zh">' + esc(p.zh) + '</div>' : '') +
               '</div>';
           });
@@ -9464,7 +9900,7 @@
                     '<span class="para-idx">Paragraph ' + (pIdx + 1) + '</span>' +
                   '</div>' +
                 '</div>' +
-                '<div class="para-en">' + inner + '</div>' +
+                '<div class="para-en" data-mark-qid="' + esc(state.pid + "#secA") + '" data-mark-key="p' + (pIdx + 1) + '">' + inner + '</div>' +
               '</div>';
           });
 
@@ -9665,7 +10101,7 @@
 
           var rawLines = q36.passage.split(/\n+/);
           var passageHtml = "";
-          rawLines.forEach(function (line) {
+          rawLines.forEach(function (line, lineIdx) {
             var trimmed = line.trim();
             if (!trimmed) return;
             var m = trimmed.match(/^(?:\[([A-Z])\]|([A-Z])\))\s*(.*)$/);
@@ -9700,7 +10136,7 @@
                   '</div>' +
                   (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
                 '</div>' +
-                '<div class="para-en">' + tokenizeInteractiveEnglish(pBody, paraSnippets, pLetter) + '</div>' +
+                '<div class="para-en" data-mark-qid="' + esc(state.pid + "#secB") + '" data-mark-key="p' + (pLetter || (lineIdx + 1)) + '">' + tokenizeInteractiveEnglish(pBody, paraSnippets, pLetter) + '</div>' +
                 (state.langView === "bilingual" ? '<div class="para-zh" data-auto-zh="' + esc(pBody) + '">' + esc((state.paraZhCache && state.paraZhCache[pBody]) || t("正在加载段落译文…", "Translating paragraph…")) + '</div>' : '') +
               '</div>';
           });
@@ -9819,7 +10255,7 @@
                   '</div>' +
                   (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
                 '</div>' +
-                '<div class="para-en">' + tokenizeInteractiveEnglish(pBody, locSnippets) + '</div>' +
+                '<div class="para-en" data-mark-qid="' + esc(state.pid + "#secC" + passageNo) + '" data-mark-key="p' + pNum + '">' + tokenizeInteractiveEnglish(pBody, locSnippets) + '</div>' +
                 (state.langView === "bilingual" ? '<div class="para-zh" data-auto-zh="' + esc(pBody) + '">' + esc((state.paraZhCache && state.paraZhCache[pBody]) || t("正在加载段落译文…", "Translating paragraph…")) + '</div>' : '') +
               '</div>';
           });
