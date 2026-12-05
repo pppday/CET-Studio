@@ -4998,15 +4998,6 @@
       to { opacity: 0; transform: translateY(8px) scale(0.97); }
     }
 
-    /* 8) 主题切换：圆形扩散揭幕（View Transitions） */
-    html.mo-theme-vt::view-transition-old(root),
-    html.mo-theme-vt::view-transition-new(root) {
-      animation: none;
-      mix-blend-mode: normal;
-    }
-    html.mo-theme-vt::view-transition-new(root) { z-index: 2; }
-    html.mo-theme-vt::view-transition-old(root) { z-index: 1; }
-
     @media (prefers-reduced-motion: reduce) {
       .mo-ind, .mo-ind.mo-line { transition: none !important; }
       .mo-content-in > *, .opt-key.mo-pop, .lp-btn.mo-pop, .opt-key.mo-shake, .lp-btn.mo-shake,
@@ -12593,48 +12584,6 @@
             setTimeout(function () { pill.classList.remove("mo-bump"); }, 520);
           }).observe(pill, { childList: true, characterData: true, subtree: true });
         });
-
-        // 主题切换：从点击位置圆形扩散揭幕
-        var lastPt = null;
-        window.addEventListener("pointerdown", function (e) {
-          lastPt = { x: e.clientX, y: e.clientY, t: Date.now() };
-        }, true);
-        var themeBtn = document.getElementById("btnThemeToggle");
-        if (themeBtn && typeof themeBtn.onclick === "function") {
-          var rawThemeToggle = themeBtn.onclick;
-          themeBtn.onclick = function (e) {
-            var self = this;
-            if (reduceMotion || !document.startViewTransition) {
-              rawThemeToggle.call(self, e);
-              return;
-            }
-            var x, y;
-            if (lastPt && Date.now() - lastPt.t < 1200) {
-              x = lastPt.x; y = lastPt.y;
-            } else {
-              var r = self.getBoundingClientRect();
-              x = r.left + r.width / 2; y = r.top + r.height / 2;
-            }
-            var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-            var html = document.documentElement;
-            html.classList.add("mo-theme-vt");
-            var vt;
-            try {
-              vt = document.startViewTransition(function () { rawThemeToggle.call(self, e); });
-            } catch (err) {
-              html.classList.remove("mo-theme-vt");
-              rawThemeToggle.call(self, e);
-              return;
-            }
-            vt.ready.then(function () {
-              html.animate(
-                { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
-                { duration: 560, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" }
-              );
-            }).catch(function () {});
-            vt.finished.then(function () { html.classList.remove("mo-theme-vt"); }, function () { html.classList.remove("mo-theme-vt"); });
-          };
-        }
       })();
       }
     })();
