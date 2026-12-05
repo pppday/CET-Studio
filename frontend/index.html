@@ -4875,6 +4875,144 @@
         font-size: 11px !important;
       }
     }
+
+    /* ==================== Motion Layer · 全站丝滑动效 ==================== */
+    :root {
+      --mo-spring: cubic-bezier(0.3, 1.22, 0.5, 1);
+      --mo-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --mo-inout: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    /* 1) 分段控件共享滑块：四六级切换 / 顶部导航 / 题型 Tab 底线 / 模式胶囊 / 年份筛选 / 套卷列表 */
+    .mo-root { isolation: isolate; }
+    .mo-root > *:not(.mo-ind) { position: relative; z-index: 1; }
+    .mo-ind {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 0;
+      box-sizing: border-box;
+      border: 0 solid transparent;
+      pointer-events: none;
+      will-change: transform, width;
+      transition: transform 0.46s var(--mo-spring),
+                  width 0.46s var(--mo-spring),
+                  height 0.46s var(--mo-spring),
+                  background-color 0.32s ease,
+                  border-color 0.32s ease,
+                  box-shadow 0.32s ease,
+                  border-radius 0.32s ease,
+                  opacity 0.22s ease;
+    }
+    .mo-ind.mo-line {
+      border-radius: 2px;
+      transition: transform 0.42s var(--mo-out),
+                  width 0.42s var(--mo-out),
+                  background-color 0.32s ease,
+                  opacity 0.22s ease;
+    }
+    .mo-root .paper-card.active:hover { transform: none; }
+
+    /* 2) 全站按钮按压回弹 */
+    .ghost-btn, .user-sync-btn, .immersive-launch-btn, .nav-coffee-btn, .nav-home-btn, .nav-online-btn,
+    .exam-switch-btn, .nav-seg-btn, .part-tab, .mode-pill, .yf-chip, .chap-btn, .vt-chip,
+    .tp-btn, .speed-pill, .tp-play-btn, .para-tts, .ih-mini-btn, .ih-grade-btn, .ih-exit-btn,
+    .lp-btn, .opt-key, .ld-icon-btn, .ld-lang-btn, .ld-ghost-btn, .ld-solid-btn, .ld-coffee-btn {
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ghost-btn:active, .user-sync-btn:active, .immersive-launch-btn:active, .nav-coffee-btn:active,
+    .nav-home-btn:active, .nav-online-btn:active, .exam-switch-btn:active, .nav-seg-btn:active,
+    .part-tab:active, .mode-pill:active, .yf-chip:active, .chap-btn:active, .vt-chip:active,
+    .tp-btn:active, .speed-pill:active, .tp-play-btn:active, .para-tts:active, .ih-mini-btn:active,
+    .ih-grade-btn:active, .ih-exit-btn:active, .lp-btn:active, .ld-icon-btn:active, .ld-lang-btn:active,
+    .ld-ghost-btn:active, .ld-solid-btn:active, .ld-coffee-btn:active {
+      transform: scale(0.955) !important;
+      transition-duration: 0.08s !important;
+    }
+
+    /* 3) 小图标微交互 */
+    #btnToggleSidebarTop .svg-ic { transition: transform 0.42s var(--mo-spring); }
+    body.sb-collapsed #btnToggleSidebarTop .svg-ic { transform: scaleX(-1); }
+    .nav-coffee-btn svg, .ld-coffee-btn svg { transform-origin: 50% 80%; }
+    .nav-coffee-btn:hover svg, .ld-coffee-btn:hover svg { animation: moWiggle 0.7s var(--mo-out); }
+    @keyframes moWiggle {
+      0% { transform: rotate(0); }
+      25% { transform: rotate(-12deg); }
+      50% { transform: rotate(9deg); }
+      75% { transform: rotate(-4deg); }
+      100% { transform: rotate(0); }
+    }
+    .count-pill.mo-bump { animation: moBump 0.5s var(--mo-spring); }
+    @keyframes moBump {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+
+    /* 4) 选项填涂：选中弹一下、判错轻摇 */
+    .opt-key.mo-pop, .lp-btn.mo-pop { animation: moPop 0.42s var(--mo-spring); }
+    @keyframes moPop {
+      0% { transform: scale(0.82); }
+      55% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .opt-key.mo-shake, .lp-btn.mo-shake { animation: moShake 0.42s var(--mo-out); }
+    @keyframes moShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-3px); }
+      40% { transform: translateX(3px); }
+      60% { transform: translateX(-2px); }
+      80% { transform: translateX(1px); }
+    }
+    .opt-row .opt-key {
+      transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.22s var(--mo-spring);
+    }
+
+    /* 5) 切换题型 / 小节 / 套卷时内容轻柔上浮淡入 */
+    .mo-content-in > * { animation: moContentIn 0.42s var(--mo-out) backwards; }
+    .mo-content-in > *:nth-child(2) { animation-delay: 0.05s; }
+    .mo-content-in > *:nth-child(3) { animation-delay: 0.1s; }
+    @keyframes moContentIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* 6) 盲听遮罩掀开更柔和 */
+    .blur-mode .para-en,
+    .blur-mode .para-zh {
+      transition: filter 0.45s var(--mo-out), opacity 0.45s var(--mo-out);
+    }
+
+    /* 7) Toast 弹性上滑 + 淡出 */
+    .toast-msg {
+      border-radius: 999px !important;
+      padding: 9px 16px !important;
+      animation: moToastIn 0.42s var(--mo-spring) !important;
+    }
+    .toast-msg.mo-out { animation: moToastOut 0.28s var(--mo-out) forwards !important; }
+    @keyframes moToastIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.94); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes moToastOut {
+      to { opacity: 0; transform: translateY(8px) scale(0.97); }
+    }
+
+    /* 8) 主题切换：圆形扩散揭幕（View Transitions） */
+    html.mo-theme-vt::view-transition-old(root),
+    html.mo-theme-vt::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    html.mo-theme-vt::view-transition-new(root) { z-index: 2; }
+    html.mo-theme-vt::view-transition-old(root) { z-index: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mo-ind, .mo-ind.mo-line { transition: none !important; }
+      .mo-content-in > *, .opt-key.mo-pop, .lp-btn.mo-pop, .opt-key.mo-shake, .lp-btn.mo-shake,
+      .count-pill.mo-bump, .toast-msg, .toast-msg.mo-out,
+      .nav-coffee-btn:hover svg, .ld-coffee-btn:hover svg { animation: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -6782,7 +6920,8 @@
           t.className = "toast-msg";
           t.textContent = msg;
           document.body.appendChild(t);
-          setTimeout(function () { t.remove(); }, 2200);
+          setTimeout(function () { t.classList.add("mo-out"); }, 1950);
+          setTimeout(function () { t.remove(); }, 2240);
         }
 
         function getExamLabel() {
@@ -12182,6 +12321,321 @@
           pullAccountFromCloud();
         }
         switchExamEngine(initialExamType, "2026-06-1", "listening", false);
+
+      /* ============================================================================
+         Motion Engine · 全站分段控件共享滑块 + 内容淡入 + 填涂弹跳 + 主题揭幕
+         ============================================================================ */
+      (function initMotionEngine() {
+        var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        var GROUPS = [
+          { sel: "#examTypeSwitch", item: ".exam-switch-btn", kind: "pill", content: true },
+          { sel: ".navbar .nav-segmented", item: ".nav-seg-btn", kind: "pill", content: true },
+          { sel: "#partTabs", item: ".part-tab", kind: "line", content: true },
+          { sel: "#subModePills", item: ".mode-pill", kind: "pill", content: true },
+          { sel: "#yearFilterRow", item: ".yf-chip", kind: "pill" },
+          { sel: "#paperListContainer", item: ".paper-card", kind: "pill", far: 220, content: true },
+          { sel: "#chapterStrip", item: ".chap-btn", kind: "none", content: true }
+        ];
+        var OVR = {
+          pill: {
+            "background-color": "transparent",
+            "background-image": "none",
+            "box-shadow": "none",
+            "border-color": "transparent"
+          },
+          line: { "border-bottom-color": "transparent" }
+        };
+        var ACTIVE_TRANSITION = "color 0.3s ease, transform 0.2s ease, opacity 0.2s ease";
+
+        function clearOverrides(el) {
+          if (!el.dataset.moOvr) return;
+          var props = OVR[el.dataset.moOvr] || {};
+          Object.keys(props).forEach(function (p) { el.style.removeProperty(p); });
+          el.style.removeProperty("transition");
+          delete el.dataset.moOvr;
+        }
+
+        function measureAndOverride(el, kind) {
+          var props = OVR[kind];
+          el.style.setProperty("transition", ACTIVE_TRANSITION, "important");
+          Object.keys(props).forEach(function (p) { el.style.removeProperty(p); });
+          var cs = getComputedStyle(el);
+          var out = kind === "pill"
+            ? { bg: cs.backgroundColor, bgi: cs.backgroundImage, sh: cs.boxShadow, br: cs.borderRadius, bw: cs.borderTopWidth, bc: cs.borderTopColor }
+            : { lc: cs.borderBottomColor, lw: parseFloat(cs.borderBottomWidth) || 2 };
+          Object.keys(props).forEach(function (p) { el.style.setProperty(p, props[p], "important"); });
+          el.dataset.moOvr = kind;
+          void el.offsetWidth;
+          return out;
+        }
+
+        function offsetWithin(el, root) {
+          var x = 0, y = 0, n = el;
+          while (n && n !== root) {
+            x += n.offsetLeft;
+            y += n.offsetTop;
+            n = n.offsetParent;
+          }
+          if (n !== root) return null;
+          return { x: x, y: y };
+        }
+
+        function itemKey(el) {
+          return el.dataset.exam || el.dataset.tab || el.dataset.part || el.dataset.lmode || el.dataset.rsec ||
+            el.dataset.y || el.dataset.pid || el.dataset.cidx || (el.textContent || "").trim().slice(0, 24);
+        }
+
+        function animateContent() {
+          if (reduceMotion) return;
+          var wb = document.getElementById("workspaceBody");
+          if (!wb) return;
+          wb.classList.remove("mo-content-in");
+          void wb.offsetWidth;
+          wb.classList.add("mo-content-in");
+          clearTimeout(wb._moT);
+          wb._moT = setTimeout(function () { wb.classList.remove("mo-content-in"); }, 650);
+        }
+
+        function applyIndStyle(ind, kind, st) {
+          if (kind === "pill") {
+            ind.style.backgroundColor = st.bg;
+            ind.style.backgroundImage = st.bgi;
+            ind.style.boxShadow = st.sh;
+            ind.style.borderRadius = st.br;
+            ind.style.borderWidth = st.bw;
+            ind.style.borderColor = st.bc;
+          } else {
+            ind.style.backgroundColor = st.lc;
+          }
+        }
+
+        function placeInd(ind, kind, box, st) {
+          if (kind === "line") {
+            ind.style.width = box.w + "px";
+            ind.style.height = st.lw + "px";
+            ind.style.transform = "translate(" + box.x + "px," + (box.y + box.h - st.lw) + "px)";
+          } else {
+            ind.style.width = box.w + "px";
+            ind.style.height = box.h + "px";
+            ind.style.transform = "translate(" + box.x + "px," + box.y + "px)";
+          }
+        }
+
+        function syncGroup(g, mode) {
+          var root = g.el;
+          if (!root || !root.isConnected) return;
+          var items = root.querySelectorAll(g.item);
+          var active = null;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].classList.contains("active") && !active) active = items[i];
+            else clearOverrides(items[i]);
+          }
+
+          var key = active ? itemKey(active) : null;
+          if (g.content && mode === "anim" && g.lastKey != null && key != null && key !== g.lastKey) {
+            animateContent();
+          }
+          if (key != null) g.lastKey = key;
+          if (g.kind === "none") return;
+
+          var ind = null;
+          for (var c = root.lastElementChild; c; c = c.previousElementSibling) {
+            if (c.classList.contains("mo-ind")) { ind = c; break; }
+          }
+          if (!active || root.offsetWidth === 0 || active.offsetWidth === 0) {
+            if (active) clearOverrides(active);
+            if (ind) ind.style.opacity = "0";
+            return;
+          }
+          if (getComputedStyle(root).position === "static") root.style.position = "relative";
+
+          var pos = offsetWithin(active, root);
+          if (!pos) { clearOverrides(active); return; }
+          var st = measureAndOverride(active, g.kind);
+          var box = { x: pos.x, y: pos.y, w: active.offsetWidth, h: active.offsetHeight };
+
+          if (mode === "resize" && ind && g.last && ind.style.opacity !== "0" &&
+              g.last.box.x === box.x && g.last.box.y === box.y && g.last.box.w === box.w && g.last.box.h === box.h) {
+            return;
+          }
+          if (mode === "resize") mode = "jump";
+
+          var created = false;
+          if (!ind) {
+            ind = document.createElement("span");
+            ind.className = "mo-ind mo-" + g.kind;
+            ind.setAttribute("aria-hidden", "true");
+            root.appendChild(ind);
+            created = true;
+          }
+
+          var last = g.last;
+          var jump = mode === "jump" || reduceMotion || !last;
+          var far = !jump && g.far && last && Math.abs(last.box.y - box.y) > g.far;
+
+          if (jump || far) {
+            ind.style.transition = "none";
+            applyIndStyle(ind, g.kind, st);
+            placeInd(ind, g.kind, box, st);
+            if (far || (created && !last)) ind.style.opacity = "0";
+            else ind.style.opacity = "1";
+            void ind.offsetWidth;
+            ind.style.transition = "";
+            ind.style.opacity = "1";
+          } else {
+            if (created) {
+              ind.style.transition = "none";
+              applyIndStyle(ind, g.kind, last.st);
+              placeInd(ind, g.kind, last.box, last.st);
+              ind.style.opacity = "1";
+              void ind.offsetWidth;
+              ind.style.transition = "";
+            }
+            applyIndStyle(ind, g.kind, st);
+            placeInd(ind, g.kind, box, st);
+            ind.style.opacity = "1";
+          }
+          g.last = { box: box, st: st };
+        }
+
+        function syncAll(mode) {
+          GROUPS.forEach(function (g) {
+            if (!g.el || !g.el.isConnected) bindGroup(g);
+            if (g.el) {
+              syncGroup(g, mode);
+              if (g.mo) g.mo.takeRecords();
+            }
+          });
+        }
+
+        var ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(function (entries) {
+          entries.forEach(function (en) {
+            var g = en.target._moGroup;
+            if (g) {
+              syncGroup(g, "resize");
+              if (g.mo) g.mo.takeRecords();
+            }
+          });
+        }) : null;
+
+        function bindGroup(g) {
+          var el = document.querySelector(g.sel);
+          if (!el) return;
+          g.el = el;
+          el._moGroup = g;
+          if (g.kind !== "none") el.classList.add("mo-root");
+          g.mo = new MutationObserver(function (records) {
+            var relevant = records.some(function (r) {
+              if (r.type === "childList") {
+                for (var k = 0; k < r.addedNodes.length; k++) {
+                  var n = r.addedNodes[k];
+                  if (!(n.classList && n.classList.contains("mo-ind"))) return true;
+                }
+                return r.removedNodes.length > 0 && !(r.removedNodes.length === 1 && r.removedNodes[0].classList && r.removedNodes[0].classList.contains("mo-ind"));
+              }
+              return r.target !== el;
+            });
+            if (!relevant) return;
+            syncGroup(g, "anim");
+            g.mo.takeRecords();
+          });
+          g.mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+          if (ro && g.kind !== "none") ro.observe(el);
+        }
+
+        GROUPS.forEach(bindGroup);
+        syncAll("jump");
+
+        // 主题 / CET-6 配色 / 布局类切换时，滑块同步取色
+        var themeMo = new MutationObserver(function () { syncAll("anim"); });
+        themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "lang"] });
+        themeMo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        window.addEventListener("resize", function () { syncAll("jump"); });
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () { syncAll("jump"); });
+        }
+
+        // 选项填涂弹跳 / 判错轻摇（仅原位切换时触发，整页重渲染不重复播放）
+        var wbEl = document.getElementById("workspaceBody");
+        if (wbEl && !reduceMotion) {
+          var replayAnim = function (el, cls) {
+            if (!el) return;
+            el.classList.remove("mo-pop", "mo-shake");
+            void el.offsetWidth;
+            el.classList.add(cls);
+            setTimeout(function () { el.classList.remove(cls); }, 480);
+          };
+          new MutationObserver(function (records) {
+            records.forEach(function (r) {
+              var el = r.target;
+              if (!el.classList) return;
+              var old = " " + (r.oldValue || "") + " ";
+              var gained = function (c) { return el.classList.contains(c) && old.indexOf(" " + c + " ") === -1; };
+              var tgt = el.classList.contains("opt-row") ? el.querySelector(".opt-key") : (el.classList.contains("lp-btn") ? el : null);
+              if (!tgt) return;
+              if (gained("picked") || gained("ans-right")) replayAnim(tgt, "mo-pop");
+              else if (gained("ans-wrong")) replayAnim(tgt, "mo-shake");
+            });
+          }).observe(wbEl, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+        }
+
+        // 生词本 / 错题本计数变化时轻弹
+        ["vocabCountPill", "wrongCountPill"].forEach(function (id) {
+          var pill = document.getElementById(id);
+          if (!pill || reduceMotion) return;
+          var prev = pill.textContent;
+          new MutationObserver(function () {
+            if (pill.textContent === prev) return;
+            prev = pill.textContent;
+            pill.classList.remove("mo-bump");
+            void pill.offsetWidth;
+            pill.classList.add("mo-bump");
+            setTimeout(function () { pill.classList.remove("mo-bump"); }, 520);
+          }).observe(pill, { childList: true, characterData: true, subtree: true });
+        });
+
+        // 主题切换：从点击位置圆形扩散揭幕
+        var lastPt = null;
+        window.addEventListener("pointerdown", function (e) {
+          lastPt = { x: e.clientX, y: e.clientY, t: Date.now() };
+        }, true);
+        var themeBtn = document.getElementById("btnThemeToggle");
+        if (themeBtn && typeof themeBtn.onclick === "function") {
+          var rawThemeToggle = themeBtn.onclick;
+          themeBtn.onclick = function (e) {
+            var self = this;
+            if (reduceMotion || !document.startViewTransition) {
+              rawThemeToggle.call(self, e);
+              return;
+            }
+            var x, y;
+            if (lastPt && Date.now() - lastPt.t < 1200) {
+              x = lastPt.x; y = lastPt.y;
+            } else {
+              var r = self.getBoundingClientRect();
+              x = r.left + r.width / 2; y = r.top + r.height / 2;
+            }
+            var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+            var html = document.documentElement;
+            html.classList.add("mo-theme-vt");
+            var vt;
+            try {
+              vt = document.startViewTransition(function () { rawThemeToggle.call(self, e); });
+            } catch (err) {
+              html.classList.remove("mo-theme-vt");
+              rawThemeToggle.call(self, e);
+              return;
+            }
+            vt.ready.then(function () {
+              html.animate(
+                { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
+                { duration: 560, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" }
+              );
+            }).catch(function () {});
+            vt.finished.then(function () { html.classList.remove("mo-theme-vt"); }, function () { html.classList.remove("mo-theme-vt"); });
+          };
+        }
+      })();
       }
     })();
   </script>
