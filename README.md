@@ -99,7 +99,7 @@ uvicorn main:app --host 127.0.0.1 --port 8095 --workers 1
 
 ## 📄 开源协议与作者
 
-- **Author**: [ppday](https://github.com/pppday) · `ppdayup@gmail.com`
+- **Author**: [ppday](https://github.com/pppday) · `zhaolan@pppday.com`
 - **Live Site**: https://cet.pppday.com
 - **License**: [MIT License](LICENSE)
 
