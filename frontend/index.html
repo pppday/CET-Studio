@@ -69,6 +69,8 @@
       --hl-hover: rgba(22, 22, 21, 0.06);
       --hl-locator: rgba(216, 162, 68, 0.16);
       --hl-locator-line: #c2811a;
+      /* 用户标注：香槟蜂蜜荧光笔（与纸本暖色同源，不刺眼） */
+      --mark-ink: rgba(229, 180, 72, 0.42);
 
       /* 语义状态色 */
       --emerald: #1c7447;
@@ -128,6 +130,7 @@
       --hl-hover: rgba(236, 234, 228, 0.08);
       --hl-locator: rgba(218, 165, 72, 0.15);
       --hl-locator-line: #d4952a;
+      --mark-ink: rgba(226, 176, 80, 0.42);
 
       --emerald: #34a86c;
       --emerald-soft: rgba(52, 168, 108, 0.13);
@@ -933,14 +936,7 @@
       background: #2b2a27;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
     }
-    .vt-tool-seg.is-mark-on .vt-seg-thumb {
-      background: linear-gradient(180deg, #fff9db 0%, #fef0a5 100%);
-      box-shadow: 0 1px 4px rgba(202, 138, 4, 0.24), inset 0 0 0 1px rgba(217, 165, 20, 0.42);
-    }
-    [data-theme="dark"] .vt-tool-seg.is-mark-on .vt-seg-thumb {
-      background: rgba(250, 204, 21, 0.22);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(250, 204, 21, 0.44);
-    }
+
     .vt-seg-btn {
       position: relative;
       z-index: 1;
@@ -965,24 +961,17 @@
       color: var(--text-primary);
       font-weight: 600;
     }
-    .vt-tool-seg.is-mark-on .vt-seg-btn[data-tool="mark"].active {
-      color: #784905;
+    /* 标注态：不再整块染黄，而是像荧光笔一样在文字下方「划」出一道柔和蜂蜜色 */
+    .vt-mark-label {
+      position: relative;
+      padding: 0 1px;
+      background-image: linear-gradient(transparent 60%, var(--mark-ink) 60%, var(--mark-ink) 94%, transparent 94%);
+      background-repeat: no-repeat;
+      background-position: left center;
+      background-size: 0% 100%;
+      transition: background-size 0.42s cubic-bezier(0.65, 0, 0.35, 1) 0.05s;
     }
-    [data-theme="dark"] .vt-tool-seg.is-mark-on .vt-seg-btn[data-tool="mark"].active {
-      color: #fde047;
-    }
-    .vt-mark-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #eab308;
-      box-shadow: 0 0 0 1.5px rgba(234, 179, 8, 0.22);
-      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease;
-    }
-    .vt-tool-seg.is-mark-on .vt-mark-dot {
-      transform: scale(1.18);
-      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
-    }
+    .vt-tool-seg.is-mark-on .vt-mark-label { background-size: 100% 100%; }
 
     /* 胶囊尾部平滑展开的迷你清除图标（有标注才优雅滑出，无标注 0 占位） */
     .vt-seg-clear {
@@ -1048,27 +1037,37 @@
     .vt-soft-toggle:hover { border-color: var(--border-strong); color: var(--text-primary); }
     .vt-soft-toggle:active { transform: scale(0.97); }
     .vt-soft-toggle.on {
-      background: rgba(20, 20, 19, 0.065);
-      border-color: rgba(20, 20, 19, 0.2);
       color: var(--text-primary);
       font-weight: 600;
     }
-    [data-theme="dark"] .vt-soft-toggle.on {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.22);
-      color: var(--text-primary);
-    }
+    /* 迷你墨色开关：轨道 + 滑块弹性滑动，替代彩色圆点 */
     .vt-soft-dot {
-      width: 6px;
-      height: 6px;
+      position: relative;
+      width: 18px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(20, 20, 19, 0.14);
+      flex-shrink: 0;
+      transition: background 0.22s ease;
+    }
+    .vt-soft-dot::after {
+      content: "";
+      position: absolute;
+      top: 1.5px;
+      left: 1.5px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: var(--border-strong);
-      transition: background 0.18s ease, box-shadow 0.18s ease;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(20, 20, 19, 0.25);
+      transition: transform 0.3s cubic-bezier(0.34, 1.42, 0.64, 1);
     }
-    .vt-soft-toggle.on .vt-soft-dot {
-      background: var(--emerald);
-      box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.22);
-    }
+    .vt-soft-toggle.on .vt-soft-dot { background: var(--ink-accent); }
+    .vt-soft-toggle.on .vt-soft-dot::after { transform: translateX(8px); }
+    [data-theme="dark"] .vt-soft-dot { background: rgba(255, 255, 255, 0.16); }
+    [data-theme="dark"] .vt-soft-dot::after { background: #d9d6ce; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+    [data-theme="dark"] .vt-soft-toggle.on .vt-soft-dot { background: var(--ink-accent); }
+    [data-theme="dark"] .vt-soft-toggle.on .vt-soft-dot::after { background: #181816; }
     .vt-sep {
       width: 1px;
       height: 16px;
@@ -1304,10 +1303,7 @@
       box-shadow: 2px 0 0 var(--hl-select), -2px 0 0 var(--hl-select), 0 2px 0 var(--hl-select), 0 -2px 0 var(--hl-select);
     }
     .w-tok.u-mark, .w-sep.u-mark-sep {
-      background-image: linear-gradient(transparent 52%, rgba(255, 213, 0, 0.6) 52%);
-    }
-    [data-theme="dark"] .w-tok.u-mark, [data-theme="dark"] .w-sep.u-mark-sep {
-      background-image: linear-gradient(transparent 52%, rgba(250, 204, 21, 0.38) 52%);
+      background-image: linear-gradient(transparent 56%, var(--mark-ink) 56%, var(--mark-ink) 96%, transparent 96%);
     }
     body.mark-mode .qu-stem-en .w-tok,
     body.mark-mode .opt-txt-en .w-tok,
@@ -8917,7 +8913,7 @@
             '<div class="vt-seg vt-tool-seg' + (state.markMode ? ' is-mark-on' : '') + (hasSecMarks ? ' has-marks' : '') + '" id="vtMarkGroup">' +
               '<span class="vt-seg-thumb" aria-hidden="true"></span>' +
               '<button type="button" class="vt-seg-btn' + (!state.markMode ? ' active' : '') + '" id="vtModeLookup" data-tool="lookup" title="' + t("点词/拖选查翻译 (快捷键 H)", "Word Lookup (Shortcut H)") + '">' + t("查词", "Lookup") + '</button>' +
-              '<button type="button" class="vt-seg-btn' + (state.markMode ? ' active' : '') + '" id="vtMarkMode" data-tool="mark" title="' + t("点词/拖选画重点，再点擦除 (快捷键 H)", "Highlight Mode (Shortcut H)") + '"><span class="vt-mark-dot" aria-hidden="true"></span>' + t("标注", "Mark") + '</button>' +
+              '<button type="button" class="vt-seg-btn' + (state.markMode ? ' active' : '') + '" id="vtMarkMode" data-tool="mark" title="' + t("点词/拖选画重点，再点擦除 (快捷键 H)", "Highlight Mode (Shortcut H)") + '"><span class="vt-mark-label">' + t("标注", "Mark") + '</span></button>' +
               '<button type="button" class="vt-seg-clear" id="vtClearMarks" title="' + t("清空本节标注", "Clear section marks") + '" aria-label="' + t("清空本节标注", "Clear section marks") + '">✕</button>' +
             '</div>';
 
