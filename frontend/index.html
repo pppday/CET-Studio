@@ -1095,6 +1095,13 @@
       border-radius: 3px;
       box-shadow: 2px 0 0 var(--hl-select), -2px 0 0 var(--hl-select), 0 2px 0 var(--hl-select), 0 -2px 0 var(--hl-select);
     }
+    .w-tok.u-mark, .w-sep.u-mark-sep {
+      background-image: linear-gradient(transparent 52%, rgba(255, 213, 0, 0.6) 52%);
+    }
+    [data-theme="dark"] .w-tok.u-mark, [data-theme="dark"] .w-sep.u-mark-sep {
+      background-image: linear-gradient(transparent 52%, rgba(250, 204, 21, 0.38) 52%);
+    }
+    body.mark-mode .qu-stem-en .w-tok, body.mark-mode .opt-txt-en .w-tok { cursor: crosshair; }
 
     .para-zh {
       margin-top: 10px;
@@ -5076,6 +5083,10 @@
               <div class="keys-desc">开启 / 退出全真计时模考<small>125 分钟倒计时 + 710 分制标准赋分</small></div>
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="F">F</kbd></div>
             </div>
+            <div class="keys-row" data-key-row="H">
+              <div class="keys-desc">开启 / 关闭题目标注模式<small>点击或拖选题干、选项中的单词画重点，再点擦除</small></div>
+              <div class="keys-caps"><kbd class="cet-kbd" data-kbd="H">H</kbd></div>
+            </div>
             <div class="keys-row" data-key-row="Help">
               <div class="keys-desc">呼出 / 关闭本快捷键指南<small>在任意非输入状态下随时查看</small></div>
               <div class="keys-caps"><kbd class="cet-kbd" data-kbd="?">?</kbd></div>
@@ -5519,6 +5530,7 @@
           parsed.checkedMap = parsed.checkedMap || {};
           parsed.theme = parsed.theme || "light";
           parsed.sbCollapsed = !!parsed.sbCollapsed;
+          parsed.marks = (parsed.marks && typeof parsed.marks === "object" && !Array.isArray(parsed.marks)) ? parsed.marks : {};
           return parsed;
         }
 
@@ -5571,7 +5583,8 @@
             selfScores: Object.assign({}, a.selfScores, b.selfScores),
             checkedMap: Object.assign({}, a.checkedMap, b.checkedMap),
             theme: b.theme || a.theme || "light",
-            sbCollapsed: b.sbCollapsed != null ? b.sbCollapsed : a.sbCollapsed
+            sbCollapsed: b.sbCollapsed != null ? b.sbCollapsed : a.sbCollapsed,
+            marks: Object.assign({}, a.marks, b.marks)
           });
         }
 
@@ -5627,6 +5640,7 @@
           showAnalysis: false,      // 做题阶段默认隐藏答案与解析，做完后手动一键检查
           checkedMap: store.checkedMap, // 记录已手动点击「检查答案」的模块 key（持久化）
           examHideStem: false,
+          markMode: false,
           examSubmitted: false,
           dictShowAns: false,
           showModelEssay: false,    // 写作阶段默认隐藏范文，写完后可一键展开对照
@@ -7845,7 +7859,7 @@
         /* ============================================================================
            无冲突、零位移、支持大规模跨行拖选的「词刷选区引擎 (Word-Brush Selection)」
            ============================================================================ */
-        var brush = { active: false, paraEl: null, startIdx: -1, endIdx: -1 };
+        var brush = { active: false, paraEl: null, startIdx: -1, endIdx: -1, markMode: false };
 
         function clearCustomTokenSelection() {
           document.querySelectorAll(".custom-selected, .sel-start, .sel-end").forEach(function (el) {
@@ -7904,6 +7918,18 @@
           if (popover.contains(e.target)) return;
 
           if (brush.active && brush.paraEl) {
+            if (brush.markMode) {
+              brush.active = false;
+              brush.markMode = false;
+              try { window.getSelection().removeAllRanges(); } catch (err) {}
+              var mn = Math.min(brush.startIdx, brush.endIdx);
+              var mx = Math.max(brush.startIdx, brush.endIdx);
+              var scopeEl = brush.paraEl;
+              clearCustomTokenSelection();
+              toggleMarkRange(scopeEl, mn, mx);
+              brush._markedAt = Date.now();
+              return;
+            }
             brush.active = false;
             var selectedToks = Array.prototype.slice.call(brush.paraEl.querySelectorAll(".w-tok.custom-selected"));
             try { window.getSelection().removeAllRanges(); } catch (err) {}
@@ -8105,6 +8131,109 @@
           }
         });
 
+        function getMarkScope(el) {
+          if (!el || !el.closest) return null;
+          var card = el.closest('[id^="qcard-"]');
+          if (!card) return null;
+          var m = card.id.match(/^qcard-(\d+)$/);
+          if (!m) return null;
+          var qid = state.pid + "#" + m[1];
+          if (el.classList.contains("qu-stem-en")) {
+            return { qid: qid, key: "s" };
+          }
+          if (el.classList.contains("opt-txt-en")) {
+            var row = el.closest(".opt-row[data-opt]");
+            if (row && row.dataset.opt) {
+              return { qid: qid, key: row.dataset.opt };
+            }
+          }
+          return null;
+        }
+
+        function applyUserMarks(root) {
+          var host = root || document.getElementById("workspaceBody");
+          if (!host || !host.querySelectorAll) return;
+          var allMarks = (store && store.marks) || {};
+          host.querySelectorAll('[id^="qcard-"] .qu-stem-en, [id^="qcard-"] .opt-txt-en').forEach(function (scopeEl) {
+            scopeEl.querySelectorAll(".w-tok.u-mark").forEach(function (el) { el.classList.remove("u-mark"); });
+            scopeEl.querySelectorAll(".w-sep.u-mark-sep").forEach(function (el) { el.classList.remove("u-mark-sep"); });
+            var sc = getMarkScope(scopeEl);
+            if (!sc) return;
+            var qMarks = allMarks[sc.qid];
+            var arr = qMarks && qMarks[sc.key];
+            if (!Array.isArray(arr) || !arr.length) return;
+            var idxSet = {};
+            for (var i = 0; i < arr.length; i++) idxSet[arr[i]] = true;
+            scopeEl.querySelectorAll(".w-tok").forEach(function (tok) {
+              var widx = parseInt(tok.dataset.widx, 10);
+              if (idxSet[widx]) tok.classList.add("u-mark");
+            });
+            scopeEl.querySelectorAll(".w-sep").forEach(function (sep) {
+              var afterIdx = parseInt(sep.dataset.sepAfter, 10);
+              if (idxSet[afterIdx] && idxSet[afterIdx + 1]) sep.classList.add("u-mark-sep");
+            });
+          });
+        }
+
+        function toggleMarkRange(scopeEl, minIdx, maxIdx) {
+          var sc = getMarkScope(scopeEl);
+          if (!sc) return;
+          if (!store.marks || typeof store.marks !== "object") store.marks = {};
+          var qMarks = store.marks[sc.qid] ? Object.assign({}, store.marks[sc.qid]) : {};
+          var curArr = Array.isArray(qMarks[sc.key]) ? qMarks[sc.key].slice() : [];
+          var curSet = {};
+          for (var i = 0; i < curArr.length; i++) curSet[curArr[i]] = true;
+          var range = [];
+          for (var k = minIdx; k <= maxIdx; k++) range.push(k);
+          var allMarked = range.length > 0 && range.every(function (idx) { return !!curSet[idx]; });
+          if (allMarked) {
+            range.forEach(function (idx) { delete curSet[idx]; });
+          } else {
+            if (!store.marks[sc.qid] && Object.keys(store.marks).length >= 3000) {
+              toast(t("标注数量已达上限（3000 条），可先清理部分标注", "Mark limit reached (3000 questions)"));
+              return;
+            }
+            var added = false;
+            for (var r = 0; r < range.length; r++) {
+              if (!curSet[range[r]]) {
+                if (Object.keys(curSet).length >= 200) {
+                  toast(t("单处标注词数已达上限（200 个）", "Single field mark limit reached (200)"));
+                  break;
+                }
+                curSet[range[r]] = true;
+                added = true;
+              }
+            }
+            if (!added && !range.length) return;
+          }
+          var nextArr = Object.keys(curSet).map(function (x) { return parseInt(x, 10); }).sort(function (a, b) { return a - b; });
+          if (nextArr.length) {
+            qMarks[sc.key] = nextArr;
+          } else {
+            delete qMarks[sc.key];
+          }
+          if (Object.keys(qMarks).length) {
+            store.marks[sc.qid] = qMarks;
+          } else {
+            delete store.marks[sc.qid];
+          }
+          saveStore();
+          applyUserMarks(scopeEl.closest('[id^="qcard-"]'));
+        }
+
+        function setMarkMode(on) {
+          state.markMode = !!on;
+          document.body.classList.toggle("mark-mode", state.markMode);
+          clearCustomTokenSelection();
+          if (typeof popover !== "undefined" && popover) popover.style.display = "none";
+          renderSubToolbar();
+          if (state.markMode) {
+            toast(t("已开启标注模式：点击或拖选题干、选项中的单词画重点，再点一次擦除（H 键切换）", "Mark mode ON: click or drag words in stems/options to highlight, click again to erase (H)"));
+          } else {
+            toast(t("已关闭标注模式", "Mark mode OFF"));
+          }
+        }
+
         function bindWordBrushAndTTS(container) {
           refreshAllVocabHighlightsInDOM(container);
           container.querySelectorAll(".para-en, .qu-stem-en, .opt-txt-en").forEach(function (scopeEl) {
@@ -8122,6 +8251,7 @@
               brush.paraEl = this;
               brush.startIdx = idx;
               brush.endIdx = idx;
+              brush.markMode = !!(state.markMode && (this.classList.contains("qu-stem-en") || this.classList.contains("opt-txt-en")));
               paintBrushRange();
             });
           });
@@ -8154,6 +8284,7 @@
               })
               .catch(function () {});
           });
+          applyUserMarks(container);
         }
 
         /* 题干与选项内的零位移交互分词：左键点击/拖选查词翻译，右键一键标记生词并计入单词本 */
@@ -8406,6 +8537,8 @@
           var pHtml = "";
           var tHtml = "";
           var secChecked = isCurrentSectionChecked();
+          var markChipHtml = '<button class="vt-chip ' + (state.markMode ? "on" : "") + '" id="vtMarkMode" title="' + t("快捷键 H", "Shortcut H") + '">🖍 ' + t("标注", "Mark") + '</button>' +
+            (state.markMode ? '<button class="vt-chip" id="vtClearMarks">' + t("清空标注", "Clear Marks") + '</button>' : '');
 
           if (state.part === "listening") {
             pHtml += '<button class="mode-pill ' + (state.listenMode === "intensive" ? "active" : "") + '" data-lmode="intensive">' + t("双语精听", "Intensive Study") + '</button>';
@@ -8413,6 +8546,7 @@
             pHtml += '<button class="mode-pill ' + (state.listenMode === "dictation" ? "active" : "") + '" data-lmode="dictation">' + t("核心词听写", "Dictation") + '</button>';
 
             if (state.listenMode === "intensive") {
+              tHtml += markChipHtml;
               tHtml += '<button class="vt-chip ' + (state.langView === "en" ? "on" : "") + '" data-lv="en">' + t("纯英文", "English Only") + '</button>';
               tHtml += '<button class="vt-chip ' + (state.langView === "bilingual" ? "on" : "") + '" data-lv="bilingual">' + t("中英双语", "Bilingual") + '</button>';
               tHtml += '<button class="vt-chip ' + (state.langView === "blur" ? "on" : "") + '" data-lv="blur">' + t("盲听遮罩", "Blind Mask") + '</button>';
@@ -8427,6 +8561,7 @@
                 tHtml += '<button class="vt-chip" id="vtHideSecAns">' + t("↺ 隐藏答案", "↺ Hide Key") + '</button>';
               }
             } else if (state.listenMode === "exam") {
+              tHtml += markChipHtml;
               tHtml += '<button class="vt-chip ' + (state.examHideStem ? "on" : "") + '" id="vtHideStem">' + t("盲听隐藏题干", "Hide Stems") + '</button>';
               tHtml += '<button class="vt-chip" id="vtResetPaper">' + t("重置作答", "Reset Paper") + '</button>';
               if (!secChecked) {
@@ -8445,6 +8580,7 @@
             pHtml += '<button class="mode-pill ' + (state.readSec === "secC2" ? "active" : "") + '" data-rsec="secC2">' + t("仔细阅读二 51–55", "Careful Reading 2 (51–55)") + '</button>';
 
             if (state.readSec !== "secA") {
+              tHtml += markChipHtml;
               tHtml += '<button class="vt-chip ' + (state.langView === "en" ? "on" : "") + '" data-lv="en">' + t("纯英文", "English Only") + '</button>';
               tHtml += '<button class="vt-chip ' + (state.langView === "bilingual" ? "on" : "") + '" data-lv="bilingual">' + t("中英双语", "Bilingual") + '</button>';
               if (secChecked) {
@@ -8508,6 +8644,20 @@
               renderSidebar();
               renderMainBody();
               toast(t("已清空本篇选词填空作答", "Cleared banked cloze answers"));
+            };
+          }
+          if (document.getElementById("vtMarkMode")) {
+            document.getElementById("vtMarkMode").onclick = function () { setMarkMode(!state.markMode); };
+          }
+          if (document.getElementById("vtClearMarks")) {
+            document.getElementById("vtClearMarks").onclick = function () {
+              if (!store.marks) store.marks = {};
+              getSectionQNos().forEach(function (n) {
+                delete store.marks[state.pid + "#" + n];
+              });
+              saveStore();
+              applyUserMarks();
+              toast(t("已清空本节标注", "Marks cleared"));
             };
           }
           if (document.getElementById("vtHideStem")) {
@@ -9053,6 +9203,12 @@
           container.querySelectorAll(".opt-row[data-qno][data-opt]").forEach(function (row) {
             row.addEventListener("click", function (e) {
               if (e.target.closest && e.target.closest(".w-tok")) {
+                return;
+              }
+              if (state.markMode && e.target.closest && e.target.closest(".opt-txt-en")) {
+                return;
+              }
+              if (brush._markedAt && Date.now() - brush._markedAt < 350) {
                 return;
               }
               e.preventDefault();
@@ -10624,6 +10780,7 @@
             if (e.key === "b" || e.key === "B") { e.preventDefault(); flashKeycapInModal("B"); return; }
             if (e.key === "f" || e.key === "F") { e.preventDefault(); flashKeycapInModal("F"); return; }
             if (e.key === "l" || e.key === "L") { e.preventDefault(); flashKeycapInModal("L"); return; }
+            if (e.key === "h" || e.key === "H") { e.preventDefault(); flashKeycapInModal("H"); return; }
           }
           if (e.key === "?" || (e.shiftKey && e.key === "/")) {
             e.preventDefault();
@@ -10634,6 +10791,13 @@
           }
           if (e.key === "Escape" && state.immersive) {
             exitImmersiveExamMode();
+            return;
+          }
+          if ((e.key === "h" || e.key === "H") && !e.ctrlKey && !e.metaKey && !e.altKey &&
+              state.tab === "studio" && !state.showLanding &&
+              (state.part === "listening" || state.part === "reading")) {
+            e.preventDefault();
+            setMarkMode(!state.markMode);
             return;
           }
           if ((e.key === "b" || e.key === "B") && !state.immersive) {

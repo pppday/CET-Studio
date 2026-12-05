@@ -83,7 +83,8 @@ def empty_store() -> Dict[str, Any]:
         "selfScores": {},
         "checkedMap": {},
         "theme": "light",
-        "sbCollapsed": False
+        "sbCollapsed": False,
+        "marks": {}
     }
 
 def sanitize_store(raw: Any) -> Dict[str, Any]:
@@ -106,6 +107,21 @@ def sanitize_store(raw: Any) -> Dict[str, Any]:
         base["theme"] = raw["theme"]
     if isinstance(raw.get("sbCollapsed"), bool):
         base["sbCollapsed"] = raw["sbCollapsed"]
+    if isinstance(raw.get("marks"), dict):
+        clean_marks = {}
+        for qk, qv in list(raw["marks"].items())[:3000]:
+            if not isinstance(qk, str) or len(qk) > 40 or not isinstance(qv, dict):
+                continue
+            entry = {}
+            for sk in ("s", "A", "B", "C", "D"):
+                arr = qv.get(sk)
+                if isinstance(arr, list):
+                    nums = sorted({int(x) for x in arr if isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 400})[:200]
+                    if nums:
+                        entry[sk] = nums
+            if entry:
+                clean_marks[qk] = entry
+        base["marks"] = clean_marks
     return base
 
 def merge_two_stores(cloud: Dict[str, Any], incoming: Dict[str, Any]) -> Dict[str, Any]:
@@ -175,6 +191,7 @@ def merge_two_stores(cloud: Dict[str, Any], incoming: Dict[str, Any]) -> Dict[st
 
     out["theme"] = inc.get("theme") or c.get("theme") or "light"
     out["sbCollapsed"] = bool(inc.get("sbCollapsed", c.get("sbCollapsed", False)))
+    out["marks"] = {**c.get("marks", {}), **inc.get("marks", {})}
     return out
 
 def hash_password(password: str, salt: Optional[str] = None) -> str:
