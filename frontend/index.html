@@ -1870,6 +1870,9 @@
       opacity: 0.5;
       background: var(--bg-subtle);
     }
+    .wb-chip.used:hover {
+      opacity: 0.78;
+    }
     .wb-key {
       font-family: var(--font-mono);
       font-size: 11px;
@@ -10567,9 +10570,10 @@
           var q = questionOf(state.pid, no);
           if (!q) return;
           var qid = state.pid + "#" + no;
+          var isSecA = state.part === "reading" && state.readSec === "secA" && no >= 26 && no <= 35;
           var isSecB = state.part === "reading" && state.readSec === "secB" && no >= 36 && no <= 45;
           var cleared = false;
-          if (isSecB && !isQuestionChecked(state.pid, no) && store.answers[qid] && store.answers[qid].c === opt) {
+          if ((isSecA || isSecB) && !isQuestionChecked(state.pid, no) && store.answers[qid] && store.answers[qid].c === opt) {
             delete store.answers[qid];
             delete store.wrong[qid];
             cleared = true;
@@ -10584,7 +10588,9 @@
               }
             }
           }
-          if (no >= 26 && no <= 34) {
+          if (isSecA) {
+            state.activeClozeNo = cleared ? no : (no < 35 ? no + 1 : no);
+          } else if (no >= 26 && no <= 34) {
             state.activeClozeNo = no + 1;
           }
           saveStore();
@@ -10841,6 +10847,9 @@
             var L = chip.dataset.wbLetter;
             var usedBy = usedLetters[L];
             chip.classList.toggle("used", !!usedBy);
+            chip.title = usedBy
+              ? t("再次点击取消 (" + usedBy + ") 已选 · 右键加入生词本", "Click again to unselect (" + usedBy + ") · Right-click save to Vocab")
+              : t("点击填入当前题号 · 右键加入生词本", "Click to fill active blank · Right-click save to Vocab");
             var usedBadge = chip.querySelector("[data-wb-used]");
             if (usedBadge) {
               usedBadge.textContent = usedBy ? ("(" + usedBy + ")") : "";
@@ -10939,7 +10948,7 @@
             var usedBy = usedLetters[L];
             var inV = isWordInVocab(w);
             wbHtml +=
-              '<div class="wb-chip ' + (usedBy ? "used" : "") + '" data-wb-letter="' + L + '" title="' + t('点击填入当前题号 · 右键加入生词本', 'Click to fill active blank · Right-click save to Vocab') + '">' +
+              '<div class="wb-chip ' + (usedBy ? "used" : "") + '" data-wb-letter="' + L + '" title="' + (usedBy ? t('再次点击取消 (' + usedBy + ') 已选 · 右键加入生词本', 'Click again to unselect (' + usedBy + ') · Right-click save to Vocab') : t('点击填入当前题号 · 右键加入生词本', 'Click to fill active blank · Right-click save to Vocab')) + '">' +
                 '<div><span class="wb-key">' + L + ')</span><span class="wb-word w-tok' + (inV ? " in-vocab" : "") + '" data-word="' + esc(w) + '">' + esc(w) + '</span>' +
                 '<span data-wb-used style="font-size:10px;color:var(--text-muted);margin-left:4px;">' + (usedBy ? '(' + usedBy + ')' : '') + '</span>' +
                 '</div>' +
@@ -11020,7 +11029,18 @@
           body.querySelectorAll("[data-slot-no]").forEach(function (slotBtn) {
             slotBtn.onclick = function (e) {
               e.stopPropagation();
-              state.activeClozeNo = parseInt(this.dataset.slotNo, 10);
+              var qno = parseInt(this.dataset.slotNo, 10);
+              var qid = state.pid + "#" + qno;
+              if (state.activeClozeNo === qno && !isQuestionChecked(state.pid, qno) && store.answers[qid]) {
+                delete store.answers[qid];
+                delete store.wrong[qid];
+                saveStore();
+                renderSidebar();
+                updateImmersiveHudProgress();
+                syncClozeDOMInPlace();
+                return;
+              }
+              state.activeClozeNo = qno;
               syncClozeDOMInPlace();
               var card = document.getElementById("qcard-" + state.activeClozeNo);
               if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -11041,6 +11061,27 @@
               if (e.target.closest && e.target.closest("[data-wb-lookup]")) return;
               var L = this.dataset.wbLetter;
               var no = state.activeClozeNo || 26;
+              var usedByNo = null;
+              var activeRec = store.answers[state.pid + "#" + no];
+              if (activeRec && activeRec.c === L) {
+                usedByNo = no;
+              } else {
+                for (var n = 26; n <= 35; n++) {
+                  var rn = store.answers[state.pid + "#" + n];
+                  if (rn && rn.c === L) { usedByNo = n; break; }
+                }
+              }
+              if (usedByNo != null && !isQuestionChecked(state.pid, usedByNo)) {
+                var uQid = state.pid + "#" + usedByNo;
+                delete store.answers[uQid];
+                delete store.wrong[uQid];
+                state.activeClozeNo = usedByNo;
+                saveStore();
+                renderSidebar();
+                updateImmersiveHudProgress();
+                syncClozeDOMInPlace();
+                return;
+              }
               var q = questionOf(state.pid, no);
               if (!q) return;
               var ok = L === q.answer;
