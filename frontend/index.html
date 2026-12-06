@@ -1785,9 +1785,9 @@
       padding: 0 6px;
       margin: 0 4px;
       box-sizing: border-box;
-      border: 1px solid transparent;
+      border: none;
       border-bottom: 1.5px solid var(--border-strong);
-      border-radius: 4px 4px 0 0;
+      border-radius: 3px 3px 0 0;
       background: transparent;
       color: var(--text-primary);
       font-family: var(--font-sans);
@@ -1798,8 +1798,7 @@
       line-height: 22px;
       white-space: nowrap;
       overflow: hidden;
-      position: relative;
-      transition: background-color 0.14s, border-color 0.14s, color 0.14s, box-shadow 0.14s;
+      transition: background-color 0.12s, border-color 0.12s, color 0.12s;
     }
     .cloze-slot .cs-num {
       font-family: var(--font-mono);
@@ -1812,203 +1811,41 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      min-width: 0;
-    }
-    .cloze-slot .cs-clear {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 15px;
-      height: 15px;
-      border-radius: 50%;
-      font-size: 11px;
-      line-height: 1;
-      flex-shrink: 0;
-      margin-left: 1px;
-      opacity: 0.72;
-      transition: background-color 0.12s, opacity 0.12s;
-    }
-    .cloze-slot.is-filled:hover .cs-clear,
-    .cloze-slot.is-filled.active-slot .cs-clear {
-      display: inline-flex;
-    }
-    .cloze-slot .cs-clear:hover {
-      opacity: 1;
-      background: rgba(128, 128, 128, 0.24);
     }
     .cloze-slot:hover {
       border-bottom-color: var(--text-primary);
       background: var(--bg-subtle);
     }
-    .cloze-slot.is-filled {
-      border-radius: 5px;
-      border-color: var(--border-hairline);
-      border-bottom-color: var(--border-strong);
-      background: var(--bg-subtle);
-    }
     .cloze-slot.active-slot {
-      border-radius: 5px;
-      border-color: var(--ink-accent);
       border-bottom-color: var(--ink-accent);
-      background: var(--ink-accent);
-      color: var(--ink-accent-fg);
-      box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.15);
+      background: rgba(24, 24, 27, 0.08);
+      color: var(--text-primary);
     }
     .cloze-slot.active-slot .cs-num {
-      color: var(--ink-accent-fg);
-      opacity: 0.78;
+      color: var(--text-primary);
       font-weight: 700;
     }
     [data-theme="dark"] .cloze-slot.active-slot {
-      box-shadow: 0 0 0 2px rgba(244, 244, 245, 0.22);
+      background: rgba(244, 244, 245, 0.12);
     }
     .cloze-slot.ans-right {
-      border-color: var(--emerald);
       border-bottom-color: var(--emerald);
       background: var(--emerald-soft);
       color: var(--emerald);
-      box-shadow: none;
     }
-    .cloze-slot.ans-right .cs-num { color: var(--emerald); opacity: 1; }
+    .cloze-slot.ans-right .cs-num { color: var(--emerald); }
     .cloze-slot.ans-wrong {
-      border-color: var(--rose);
       border-bottom-color: var(--rose);
       background: var(--rose-soft);
       color: var(--rose);
-      box-shadow: none;
     }
-    .cloze-slot.ans-wrong .cs-num { color: var(--rose); opacity: 1; }
-    .cloze-slot.ans-right.active-slot,
-    .cloze-slot.ans-wrong.active-slot {
-      box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.18);
-    }
-
-    /* 右侧选词填空固定词库 + 独立滚动题卡布局 */
-    @media (min-width: 1101px) {
-      .studio-split > .studio-card.cloze-panel-card {
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-      }
-      .cloze-panel-card > .sc-body.cloze-panel-body {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 auto;
-        min-height: 0;
-        padding: 0;
-        overflow: hidden;
-      }
-      .cloze-pinned-top {
-        flex-shrink: 0;
-        padding: 10px 18px 12px;
-        border-bottom: 1px solid var(--border-hairline);
-        background: var(--bg-surface);
-        z-index: 4;
-      }
-      .cloze-cards-scroll {
-        position: relative;
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        padding: 12px 18px 16px;
-      }
-    }
-    @media (max-width: 1100px) {
-      .cloze-panel-card > .sc-body.cloze-panel-body {
-        padding: 12px 14px;
-      }
-      .cloze-pinned-top {
-        margin-bottom: 14px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--border-hairline);
-      }
-    }
-    .cloze-active-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 10px;
-      margin-bottom: 10px;
-      border-radius: 8px;
-      background: var(--bg-sidebar);
-      border: 1px solid var(--border-hairline);
-      font-size: 12px;
-    }
-    .cloze-ab-left {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      min-width: 0;
-      flex: 1;
-    }
-    .cloze-ab-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1px 8px;
-      border-radius: 99px;
-      background: var(--ink-accent);
-      color: var(--ink-accent-fg);
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .cloze-ab-status {
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-weight: 500;
-    }
-    .cloze-ab-status strong {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-    .cloze-ab-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-    .cloze-ab-btn {
-      border: 1px solid var(--border-hairline);
-      background: var(--bg-surface);
-      color: var(--text-secondary);
-      border-radius: 5px;
-      height: 24px;
-      padding: 0 7px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.12s;
-    }
-    .cloze-ab-btn:hover {
-      border-color: var(--border-strong);
-      color: var(--text-primary);
-      background: var(--bg-subtle);
-    }
-    .cloze-ab-btn.is-danger:hover {
-      border-color: var(--rose);
-      color: var(--rose);
-      background: var(--rose-soft);
-    }
-    .cloze-ab-count {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-left: 3px;
-    }
+    .cloze-slot.ans-wrong .cs-num { color: var(--rose); }
 
     .word-bank-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 0;
+      gap: 8px;
+      margin-bottom: 16px;
     }
     @media (max-width: 640px) {
       .word-bank-grid { grid-template-columns: repeat(2, 1fr); }
@@ -2017,20 +1854,13 @@
       border: 1px solid var(--border-hairline);
       background: var(--bg-sidebar);
       border-radius: 7px;
-      padding: 5px 8px;
+      padding: 7px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 4px;
+      gap: 6px;
       cursor: pointer;
-      min-width: 0;
       transition: all 0.12s;
-    }
-    .wb-chip > div {
-      display: flex;
-      align-items: baseline;
-      min-width: 0;
-      overflow: hidden;
     }
     .wb-chip:hover {
       border-color: var(--border-strong);
@@ -2040,24 +1870,8 @@
       opacity: 0.5;
       background: var(--bg-subtle);
     }
-    .wb-chip.used .wb-word {
-      text-decoration: line-through;
-      text-decoration-color: var(--text-muted);
-    }
     .wb-chip.used:hover {
-      opacity: 0.85;
-    }
-    .wb-chip.used:hover .wb-word {
-      text-decoration: none;
-    }
-    .wb-chip.is-cur-pick {
-      opacity: 1 !important;
-      border-color: var(--ink-accent);
-      background: var(--bg-surface);
-      box-shadow: 0 0 0 1px var(--ink-accent);
-    }
-    .wb-chip.is-cur-pick .wb-word {
-      text-decoration: none !important;
+      opacity: 0.78;
     }
     .wb-key {
       font-family: var(--font-mono);
@@ -2065,71 +1879,25 @@
       font-weight: 600;
       color: var(--text-muted);
       margin-right: 4px;
-      flex-shrink: 0;
     }
     .wb-word {
       font-family: var(--font-serif);
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 600;
       color: var(--text-primary);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .wb-used-tag {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-left: 4px;
-      flex-shrink: 0;
-    }
-    .wb-chip.is-cur-pick .wb-used-tag {
-      color: var(--ink-accent-fg);
-      background: var(--ink-accent);
-      padding: 0 4px;
-      border-radius: 4px;
     }
     .wb-dict-btn {
       border: none;
       background: transparent;
       color: var(--text-muted);
-      width: 20px;
-      height: 20px;
-      padding: 0;
+      font-size: 11px;
+      padding: 2px 5px;
       border-radius: 4px;
       cursor: pointer;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: background-color 0.12s, color 0.12s;
     }
     .wb-dict-btn:hover {
       background: var(--bg-surface);
       color: var(--text-primary);
-    }
-
-    .q-unit.cloze-card-active {
-      border-color: var(--ink-accent);
-      box-shadow: inset 3px 0 0 var(--ink-accent);
-      background: var(--bg-sidebar);
-    }
-    .cloze-card-clear {
-      border: 1px solid var(--border-hairline);
-      background: var(--bg-surface);
-      color: var(--text-muted);
-      font-size: 10.5px;
-      font-weight: 500;
-      padding: 1px 6px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: all 0.12s;
-    }
-    .cloze-card-clear:hover {
-      border-color: var(--rose);
-      color: var(--rose);
-      background: var(--rose-soft);
     }
 
     /* 选词填空 / 段落匹配 A-O 字母矩阵选择器 */
@@ -2173,12 +1941,11 @@
       color: #fff;
     }
     .lp-btn.used-other {
-      opacity: 0.42;
+      opacity: 0.45;
       border-style: dashed;
     }
     .lp-btn.used-other:hover {
-      opacity: 0.95;
-      border-style: solid;
+      opacity: 1;
     }
 
     /* ==================== 写作与翻译主观题工作台 ==================== */
@@ -11109,13 +10876,9 @@
           if (!q) return;
           var qid = state.pid + "#" + no;
           var isSecA = state.part === "reading" && state.readSec === "secA" && no >= 26 && no <= 35;
-          if (isSecA) {
-            applyClozeAnswer(no, opt, "pill");
-            return;
-          }
           var isSecB = state.part === "reading" && state.readSec === "secB" && no >= 36 && no <= 45;
           var cleared = false;
-          if (isSecB && !isQuestionChecked(state.pid, no) && store.answers[qid] && store.answers[qid].c === opt) {
+          if ((isSecA || isSecB) && !isQuestionChecked(state.pid, no) && store.answers[qid] && store.answers[qid].c === opt) {
             delete store.answers[qid];
             delete store.wrong[qid];
             cleared = true;
@@ -11129,6 +10892,11 @@
                 delete store.wrong[qid];
               }
             }
+          }
+          if (isSecA) {
+            state.activeClozeNo = cleared ? no : (no < 35 ? no + 1 : no);
+          } else if (no >= 26 && no <= 34) {
+            state.activeClozeNo = no + 1;
           }
           saveStore();
           renderSidebar();
@@ -11347,163 +11115,9 @@
           else if (state.readSec === "secC2") renderReadingCareful(2, [51, 52, 53, 54, 55]);
         }
 
-        function getClozeUsedMap() {
-          var byLetter = {};
-          var byNo = {};
-          var count = 0;
-          for (var n = 26; n <= 35; n++) {
-            var r = store.answers[state.pid + "#" + n];
-            if (r && r.c) {
-              byNo[n] = r.c;
-              if (!byLetter[r.c]) byLetter[r.c] = n;
-              count++;
-            }
-          }
-          return { byLetter: byLetter, byNo: byNo, count: count };
-        }
-
-        function findNextEmptyCloze(fromNo) {
-          for (var n = fromNo + 1; n <= 35; n++) {
-            if (!store.answers[state.pid + "#" + n]) return n;
-          }
-          for (var m = 26; m < fromNo; m++) {
-            if (!store.answers[state.pid + "#" + m]) return m;
-          }
-          return fromNo;
-        }
-
-        function scrollClozeCardIntoPanel(no) {
-          var scroller = document.getElementById("clozeCardsScroll");
-          var card = document.getElementById("qcard-" + no);
-          if (!card) return;
-          if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) {
-            var cTop = card.offsetTop;
-            var cBot = cTop + card.offsetHeight;
-            var vTop = scroller.scrollTop;
-            var vBot = vTop + scroller.clientHeight;
-            if (cTop < vTop + 8) {
-              scroller.scrollTo({ top: Math.max(0, cTop - 10), behavior: "smooth" });
-            } else if (cBot > vBot - 8) {
-              scroller.scrollTo({ top: cBot - scroller.clientHeight + 10, behavior: "smooth" });
-            }
-          }
-        }
-
-        function scrollClozeSlotIfOffscreen(no) {
-          var slot = document.getElementById("loc-anchor-" + no);
-          if (!slot) return;
-          var r = slot.getBoundingClientRect();
-          if (r.top < 116 || r.bottom > window.innerHeight - 64) {
-            slot.scrollIntoView({ behavior: "smooth", block: "center" });
-          }
-        }
-
-        function setClozeFocus(targetNo, opts) {
-          targetNo = Math.max(26, Math.min(35, parseInt(targetNo, 10) || 26));
-          state.activeClozeNo = targetNo;
-          syncClozeDOMInPlace();
-          if (opts && opts.scrollCard) scrollClozeCardIntoPanel(targetNo);
-          if (opts && opts.scrollSlot) scrollClozeSlotIfOffscreen(targetNo);
-        }
-
-        function clearClozeBlank(no) {
-          no = parseInt(no, 10);
-          if (no < 26 || no > 35 || isQuestionChecked(state.pid, no)) return;
-          var qid = state.pid + "#" + no;
-          if (!store.answers[qid]) {
-            setClozeFocus(no, { scrollCard: true });
-            return;
-          }
-          delete store.answers[qid];
-          delete store.wrong[qid];
-          state.activeClozeNo = no;
-          saveStore();
-          renderSidebar();
-          updateImmersiveHudProgress();
-          syncClozeDOMInPlace();
-          scrollClozeCardIntoPanel(no);
-        }
-
-        function applyClozeAnswer(no, L, source) {
-          no = parseInt(no, 10);
-          var q = questionOf(state.pid, no);
-          if (!q) return;
-          var q26 = questionOf(state.pid, 26);
-          var wb = (q26 && q26.wordBank) || {};
-          var qid = state.pid + "#" + no;
-          var checked = isQuestionChecked(state.pid, no);
-          var curRec = store.answers[qid];
-          var wasEmpty = !(curRec && curRec.c);
-
-          // 1) 同题同字母再点一次：取消作答，焦点留在当前空
-          if (!checked && curRec && curRec.c === L) {
-            clearClozeBlank(no);
-            return;
-          }
-
-          // 查找该字母是否已被其他空占用（15 选 10 严格不重复）
-          var prevNo = null;
-          for (var n = 26; n <= 35; n++) {
-            if (n === no) continue;
-            var rn = store.answers[state.pid + "#" + n];
-            if (rn && rn.c === L) { prevNo = n; break; }
-          }
-
-          // 2) 点词库中“别的空已用”的词：取消该旧空并聚焦回旧空，防止误覆盖当前空
-          if (source === "wordbank" && prevNo != null && !isQuestionChecked(state.pid, prevNo)) {
-            delete store.answers[state.pid + "#" + prevNo];
-            delete store.wrong[state.pid + "#" + prevNo];
-            state.activeClozeNo = prevNo;
-            saveStore();
-            renderSidebar();
-            updateImmersiveHudProgress();
-            syncClozeDOMInPlace();
-            scrollClozeCardIntoPanel(prevNo);
-            scrollClozeSlotIfOffscreen(prevNo);
-            toast(t("已取消 (" + prevNo + ") 的 " + L + "·" + (wb[L] || ""), "Cleared (" + prevNo + ") " + L + "·" + (wb[L] || "")));
-            return;
-          }
-
-          // 3) 在特定题卡字母行点击“别的空已用”的字母：一键移词过来（不产生重复答案）
-          var movedFrom = null;
-          if (prevNo != null && !isQuestionChecked(state.pid, prevNo)) {
-            delete store.answers[state.pid + "#" + prevNo];
-            delete store.wrong[state.pid + "#" + prevNo];
-            movedFrom = prevNo;
-          }
-
-          var ok = L === q.answer;
-          store.answers[qid] = { c: L, ok: ok, t: Date.now() };
-          if (checked) {
-            if (!ok) {
-              store.wrong[qid] = { pid: state.pid, no: no, c: L, ans: q.answer, date: new Date().toLocaleDateString() };
-            } else {
-              delete store.wrong[qid];
-            }
-          }
-
-          // 4) 智能焦点流：填空槽 -> 自动跳至下一个未填空（不覆盖已填题）；改已填槽 -> 原地不动
-          var nextFocus = wasEmpty ? findNextEmptyCloze(no) : no;
-          state.activeClozeNo = nextFocus;
-          saveStore();
-          renderSidebar();
-          updateImmersiveHudProgress();
-          syncClozeDOMInPlace();
-          scrollClozeCardIntoPanel(nextFocus);
-          if (source === "wordbank" && nextFocus !== no) {
-            scrollClozeSlotIfOffscreen(nextFocus);
-          }
-          if (movedFrom != null) {
-            toast(t("已将 " + L + "·" + (wb[L] || "") + " 从 (" + movedFrom + ") 移至 (" + no + ")", "Moved " + L + "·" + (wb[L] || "") + " from (" + movedFrom + ") to (" + no + ")"));
-          }
-        }
-
         function buildClozeSlotInnerHTML(qno, rec, qObj, wb, showExp) {
           if (rec && rec.c) {
-            var clearSpan = !showExp
-              ? '<span class="cs-clear" role="button" data-slot-clear="' + qno + '" title="' + t("清空第 " + qno + " 空", "Clear (" + qno + ")") + '">×</span>'
-              : '';
-            return '<span class="cs-num">(' + qno + ')</span><span class="cs-val">' + esc(rec.c + "·" + (wb[rec.c] || "")) + '</span>' + clearSpan;
+            return '<span class="cs-num">(' + qno + ')</span><span class="cs-val">' + esc(rec.c + "·" + (wb[rec.c] || "")) + '</span>';
           }
           if (showExp && qObj) {
             return '<span class="cs-num">(' + qno + ')</span><span class="cs-val">[' + esc(qObj.answer + "·" + (wb[qObj.answer] || qObj.answerText || "")) + ']</span>';
@@ -11516,27 +11130,10 @@
           if (!q26) return;
           var wb = q26.wordBank || {};
           var showExp = isCurrentSectionChecked();
-          var used = getClozeUsedMap();
-          var usedLetters = used.byLetter;
-          var activeNo = state.activeClozeNo || 26;
-          var activePick = used.byNo[activeNo] || "";
-
-          // 0) 原位更新顶部「当前填写空」状态条
-          var abBadge = document.getElementById("clozeActiveBadge");
-          var abStatus = document.getElementById("clozeActiveStatus");
-          var abClear = document.getElementById("clozeClearActiveBtn");
-          var abCount = document.getElementById("clozeActiveCount");
-          if (abBadge) abBadge.textContent = "(" + activeNo + ")";
-          if (abStatus) {
-            abStatus.innerHTML = activePick
-              ? t('已选 <strong>' + esc(activePick + ' · ' + (wb[activePick] || '')) + '</strong>', 'Picked <strong>' + esc(activePick + ' · ' + (wb[activePick] || '')) + '</strong>')
-              : t('待填 · 点击下方词库填入', 'Empty · Click a word below');
-          }
-          if (abClear) {
-            abClear.style.display = (!showExp && activePick) ? "inline-flex" : "none";
-          }
-          if (abCount) {
-            abCount.textContent = used.count + "/10";
+          var usedLetters = {};
+          for (var n = 26; n <= 35; n++) {
+            var r = store.answers[state.pid + "#" + n];
+            if (r && r.c) usedLetters[r.c] = n;
           }
 
           // 1) 原位更新原文固定长度横线槽（宽度锁定 152px，0.00px 文章重排）
@@ -11544,66 +11141,48 @@
             var qno = parseInt(slotBtn.dataset.slotNo, 10);
             var qObj = questionOf(state.pid, qno);
             var rec = store.answers[state.pid + "#" + qno];
-            slotBtn.classList.toggle("is-filled", !!(rec && rec.c));
-            slotBtn.classList.toggle("active-slot", activeNo === qno);
+            slotBtn.classList.toggle("active-slot", state.activeClozeNo === qno);
             slotBtn.classList.toggle("ans-right", !!(showExp && rec && rec.ok));
             slotBtn.classList.toggle("ans-wrong", !!(showExp && rec && !rec.ok));
             slotBtn.innerHTML = buildClozeSlotInnerHTML(qno, rec, qObj, wb, showExp);
           });
 
-          // 2) 原位更新 15 词备选词库三态（未用 / 当前空正用 / 别的空已用）
+          // 2) 原位更新 15 词备选词库已用标记
           document.querySelectorAll(".wb-chip[data-wb-letter]").forEach(function (chip) {
             var L = chip.dataset.wbLetter;
             var usedBy = usedLetters[L];
-            var isCurPick = !!(usedBy && usedBy === activeNo);
-            chip.classList.toggle("used", !!(usedBy && !isCurPick));
-            chip.classList.toggle("is-cur-pick", isCurPick);
-            chip.title = isCurPick
-              ? t("当前 (" + activeNo + ") 已选 · 再点取消 · 右键加生词", "Active (" + activeNo + ") · Click to unselect")
-              : (usedBy
-                ? t("已被 (" + usedBy + ") 选用 · 点击取消 (" + usedBy + ") · 右键加生词", "Used by (" + usedBy + ") · Click to clear (" + usedBy + ")")
-                : t("点击填入 (" + activeNo + ") · 右键加入生词本", "Click to fill (" + activeNo + ") · Right-click save to Vocab"));
+            chip.classList.toggle("used", !!usedBy);
+            chip.title = usedBy
+              ? t("再次点击取消 (" + usedBy + ") 已选 · 右键加入生词本", "Click again to unselect (" + usedBy + ") · Right-click save to Vocab")
+              : t("点击填入当前题号 · 右键加入生词本", "Click to fill active blank · Right-click save to Vocab");
             var usedBadge = chip.querySelector("[data-wb-used]");
             if (usedBadge) {
-              usedBadge.textContent = isCurPick ? ("(" + usedBy + ") ×") : (usedBy ? ("(" + usedBy + ")") : "");
+              usedBadge.textContent = usedBy ? ("(" + usedBy + ")") : "";
             }
           });
 
-          // 3) 原位更新右侧 Q26-35 题卡激活态、标题、清除按钮与字母胶囊（含已用虚线标灰）
+          // 3) 原位更新右侧 Q26-35 题卡激活边框、标题与字母胶囊状态
           document.querySelectorAll("[data-cloze-card]").forEach(function (cardEl) {
             var no = parseInt(cardEl.dataset.clozeCard, 10);
             var rec = store.answers[state.pid + "#" + no];
-            var ownPick = rec ? rec.c : "";
             var q = questionOf(state.pid, no);
-            var isCur = activeNo === no;
-            cardEl.style.borderColor = "";
-            cardEl.classList.toggle("cloze-card-active", !!(isCur && !showExp));
+            var isCur = state.activeClozeNo === no;
+            cardEl.style.borderColor = (isCur && !showExp) ? "var(--ink-accent)" : "";
             cardEl.classList.toggle("is-right", !!(showExp && rec && rec.ok));
             cardEl.classList.toggle("is-wrong", !!(showExp && rec && !rec.ok));
             var numEl = cardEl.querySelector(".qu-num");
             if (numEl) {
-              numEl.textContent = "(" + no + ")" + (ownPick ? " · " + ownPick + " (" + (wb[ownPick] || "") + ")" : "");
-            }
-            var clrBtn = cardEl.querySelector("[data-card-clear]");
-            if (clrBtn) {
-              clrBtn.style.display = (!showExp && ownPick) ? "inline-flex" : "none";
+              numEl.textContent = "(" + no + ")" + (rec && rec.c ? " · " + rec.c + " (" + (wb[rec.c] || "") + ")" : "");
             }
             cardEl.querySelectorAll("button.lp-btn[data-opt]").forEach(function (btn) {
               var L = btn.dataset.opt;
-              var otherNo = (usedLetters[L] && usedLetters[L] !== no) ? usedLetters[L] : null;
-              btn.classList.remove("picked", "ans-right", "ans-wrong", "used-other");
+              btn.classList.remove("picked", "ans-right", "ans-wrong");
               if (showExp && q) {
                 if (L === q.answer) btn.classList.add("ans-right");
-                else if (ownPick === L) btn.classList.add("ans-wrong");
-              } else {
-                if (ownPick === L) btn.classList.add("picked");
-                else if (otherNo != null) btn.classList.add("used-other");
+                else if (rec && rec.c === L) btn.classList.add("ans-wrong");
+              } else if (rec && rec.c === L) {
+                btn.classList.add("picked");
               }
-              btn.title = otherNo != null && !showExp
-                ? (L + " · " + (wb[L] || "") + t("（已被 (" + otherNo + ") 选用 · 点击移至 (" + no + ")）", " (used by (" + otherNo + ") · click to move here)"))
-                : (ownPick === L && !showExp
-                  ? (L + " · " + (wb[L] || "") + t("（再点取消）", " (click to unselect)"))
-                  : (L + " · " + (wb[L] || "")));
             });
           });
 
@@ -11618,13 +11197,11 @@
           }
           var wb = q26.wordBank || {};
           var showExp = isCurrentSectionChecked();
-          if (!state.activeClozeNo || state.activeClozeNo < 26 || state.activeClozeNo > 35) {
-            state.activeClozeNo = findNextEmptyCloze(25);
+          var usedLetters = {};
+          for (var n = 26; n <= 35; n++) {
+            var r = store.answers[state.pid + "#" + n];
+            if (r && r.c) usedLetters[r.c] = n;
           }
-          var used = getClozeUsedMap();
-          var usedLetters = used.byLetter;
-          var activeNo = state.activeClozeNo;
-          var activePick = used.byNo[activeNo] || "";
 
           // 将选词填空文章切分为交互式单词 + 固定长度横线槽 (26)-(35)
           var rawParas = q26.passage.split(/\n+/);
@@ -11641,8 +11218,7 @@
                 var qObj = questionOf(state.pid, qno);
                 var rec = store.answers[state.pid + "#" + qno];
                 var slotCls = "cloze-slot";
-                if (rec && rec.c) slotCls += " is-filled";
-                if (activeNo === qno) slotCls += " active-slot";
+                if (state.activeClozeNo === qno) slotCls += " active-slot";
                 if (showExp && rec) slotCls += rec.ok ? " ans-right" : " ans-wrong";
 
                 inner += '<button type="button" id="loc-anchor-' + qno + '" class="' + slotCls + '" data-slot-no="' + qno + '">' + buildClozeSlotInnerHTML(qno, rec, qObj, wb, showExp) + '</button> ';
@@ -11670,44 +11246,18 @@
               '</div>';
           });
 
-          // 顶部「当前作答空」固定状态控制条
-          var activeBarHtml =
-            '<div class="cloze-active-bar">' +
-              '<div class="cloze-ab-left">' +
-                '<span class="cloze-ab-badge" id="clozeActiveBadge">(' + activeNo + ')</span>' +
-                '<span class="cloze-ab-status" id="clozeActiveStatus">' +
-                  (activePick
-                    ? t('已选 <strong>' + esc(activePick + ' · ' + (wb[activePick] || '')) + '</strong>', 'Picked <strong>' + esc(activePick + ' · ' + (wb[activePick] || '')) + '</strong>')
-                    : t('待填 · 点击下方词库填入', 'Empty · Click a word below')) +
-                '</span>' +
-              '</div>' +
-              '<div class="cloze-ab-actions">' +
-                '<button type="button" class="cloze-ab-btn is-danger" id="clozeClearActiveBtn" style="display:' + (!showExp && activePick ? 'inline-flex' : 'none') + ';" title="' + t('清空当前空 (Backspace)', 'Clear active blank (Backspace)') + '">✕ ' + t('清除', 'Clear') + '</button>' +
-                '<button type="button" class="cloze-ab-btn" id="clozePrevBtn" title="' + t('上一空 (←)', 'Previous blank (←)') + '">←</button>' +
-                '<button type="button" class="cloze-ab-btn" id="clozeNextBtn" title="' + t('下一空 (→)', 'Next blank (→)') + '">→</button>' +
-                '<span class="cloze-ab-count" id="clozeActiveCount">' + used.count + '/10</span>' +
-              '</div>' +
-            '</div>';
-
           // 构建右侧 15 词备选词库 + Q26-35 作答卡
           var wbHtml = '<div class="word-bank-grid">';
           Object.keys(wb).sort().forEach(function (L) {
             var w = wb[L];
             var usedBy = usedLetters[L];
-            var isCurPick = !!(usedBy && usedBy === activeNo);
             var inV = isWordInVocab(w);
-            var chipCls = "wb-chip" + (isCurPick ? " is-cur-pick" : (usedBy ? " used" : ""));
-            var chipTitle = isCurPick
-              ? t("当前 (" + activeNo + ") 已选 · 再点取消 · 右键加生词", "Active (" + activeNo + ") · Click to unselect")
-              : (usedBy
-                ? t("已被 (" + usedBy + ") 选用 · 点击取消 (" + usedBy + ") · 右键加生词", "Used by (" + usedBy + ") · Click to clear (" + usedBy + ")")
-                : t("点击填入 (" + activeNo + ") · 右键加入生词本", "Click to fill (" + activeNo + ") · Right-click save to Vocab"));
             wbHtml +=
-              '<div class="' + chipCls + '" data-wb-letter="' + L + '" title="' + chipTitle + '">' +
+              '<div class="wb-chip ' + (usedBy ? "used" : "") + '" data-wb-letter="' + L + '" title="' + (usedBy ? t('再次点击取消 (' + usedBy + ') 已选 · 右键加入生词本', 'Click again to unselect (' + usedBy + ') · Right-click save to Vocab') : t('点击填入当前题号 · 右键加入生词本', 'Click to fill active blank · Right-click save to Vocab')) + '">' +
                 '<div><span class="wb-key">' + L + ')</span><span class="wb-word w-tok' + (inV ? " in-vocab" : "") + '" data-word="' + esc(w) + '">' + esc(w) + '</span>' +
-                '<span class="wb-used-tag" data-wb-used>' + (isCurPick ? ('(' + usedBy + ') ×') : (usedBy ? ('(' + usedBy + ')') : '')) + '</span>' +
+                '<span data-wb-used style="font-size:10px;color:var(--text-muted);margin-left:4px;">' + (usedBy ? '(' + usedBy + ')' : '') + '</span>' +
                 '</div>' +
-                '<button type="button" class="wb-dict-btn" data-wb-lookup="' + esc(w) + '" title="' + t('查词并加入生词本', 'Look up & save to Vocab') + '" aria-label="' + t('查词', 'Look up') + '"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg></button>' +
+                '<button type="button" class="wb-dict-btn" data-wb-lookup="' + esc(w) + '" title="' + t('查词并加入生词本', 'Look up & save to Vocab') + '">' + t('查词', 'Dict') + '</button>' +
               '</div>';
           });
           wbHtml += '</div>';
@@ -11720,36 +11270,28 @@
             if (!q) continue;
             var qid = state.pid + "#" + no;
             var rec = store.answers[qid];
-            var ownPick = rec ? rec.c : "";
-            var isCurSlot = activeNo === no;
-            var cls = "q-unit" + (isCurSlot && !showExp ? " cloze-card-active" : "") + (showExp && rec ? (rec.ok ? " is-right" : " is-wrong") : "");
+            var isCurSlot = state.activeClozeNo === no;
+            var cls = "q-unit" + (showExp && rec ? (rec.ok ? " is-right" : " is-wrong") : "");
+            var activeStyle = isCurSlot && !showExp ? ' style="border-color:var(--ink-accent);"' : '';
             qCardsHtml +=
-              '<div class="' + cls + '" id="qcard-' + no + '" data-cloze-card="' + no + '">' +
+              '<div class="' + cls + '" id="qcard-' + no + '" data-cloze-card="' + no + '"' + activeStyle + '>' +
                 '<div class="qu-header" style="cursor:pointer;">' +
-                  '<span class="qu-num">(' + no + ')' + (ownPick ? ' · ' + ownPick + ' (' + esc(wb[ownPick] || '') + ')' : '') + '</span>' +
+                  '<span class="qu-num">(' + no + ')' + (rec && rec.c ? ' · ' + rec.c + ' (' + esc(wb[rec.c] || '') + ')' : '') + '</span>' +
                   '<div class="qu-tags">' +
-                    '<button type="button" class="cloze-card-clear" data-card-clear="' + no + '" style="display:' + (!showExp && ownPick ? 'inline-flex' : 'none') + ';">' + t('✕ 清除', '✕ Clear') + '</button>' +
                     (showExp && q.pos ? '<span class="qu-tag">' + esc(q.pos) + '</span>' : '') +
                     (showExp ? '<span class="qu-tag" style="color:var(--emerald);font-weight:600;">' + t('答案 ', 'Key ') + q.answer + ' · ' + esc(q.answerText) + '</span>' : '') +
                   '</div>' +
                 '</div>' +
                 '<div class="letter-pills">';
             Object.keys(wb).sort().forEach(function (L) {
-              var otherNo = (usedLetters[L] && usedLetters[L] !== no) ? usedLetters[L] : null;
               var bCls = "lp-btn";
               if (showExp) {
                 if (L === q.answer) bCls += " ans-right";
-                else if (ownPick === L) bCls += " ans-wrong";
-              } else {
-                if (ownPick === L) bCls += " picked";
-                else if (otherNo != null) bCls += " used-other";
+                else if (rec && rec.c === L) bCls += " ans-wrong";
+              } else if (rec && rec.c === L) {
+                bCls += " picked";
               }
-              var pTitle = otherNo != null && !showExp
-                ? (L + " · " + (wb[L] || "") + t("（已被 (" + otherNo + ") 选用 · 点击移至 (" + no + ")）", " (used by (" + otherNo + ") · click to move here)"))
-                : (ownPick === L && !showExp
-                  ? (L + " · " + (wb[L] || "") + t("（再点取消）", " (click to unselect)"))
-                  : (L + " · " + (wb[L] || "")));
-              qCardsHtml += '<button class="' + bCls + '" data-qno="' + no + '" data-opt="' + L + '" title="' + esc(pTitle) + '">' + L + '</button>';
+              qCardsHtml += '<button class="' + bCls + '" data-qno="' + no + '" data-opt="' + L + '" title="' + esc(wb[L]) + '">' + L + '</button>';
             });
             qCardsHtml += '</div>';
             if (showExp && q.explain) {
@@ -11773,15 +11315,12 @@
                 '</div>' +
                 '<div class="sc-body">' + passageHtml + '</div>' +
               '</div>' +
-              '<div class="studio-card cloze-panel-card">' +
+              '<div class="studio-card">' +
                 '<div class="sc-head">' +
                   '<h2>' + t('备选词库 (A–O)', 'Word Bank (A–O)') + '</h2>' +
-                  '<span style="font-size:12px;color:var(--text-muted);">' + t('15 选 10 · 词库常驻', '15 pick 10 · Pinned') + '</span>' +
+                  '<span style="font-size:12px;color:var(--text-muted);">' + t('点击词库或字母填入', 'Click word or letter to fill') + '</span>' +
                 '</div>' +
-                '<div class="sc-body cloze-panel-body">' +
-                  '<div class="cloze-pinned-top">' + activeBarHtml + wbHtml + '</div>' +
-                  '<div class="cloze-cards-scroll" id="clozeCardsScroll">' + qCardsHtml + '</div>' +
-                '</div>' +
+                '<div class="sc-body">' + wbHtml + qCardsHtml + '</div>' +
               '</div>' +
             '</div>';
 
@@ -11792,55 +11331,79 @@
           bindOptionButtons(body);
           bindSectionCheckAndLocButtons(body);
 
-          if (document.getElementById("clozeClearActiveBtn")) {
-            document.getElementById("clozeClearActiveBtn").onclick = function () {
-              clearClozeBlank(state.activeClozeNo || 26);
-            };
-          }
-          if (document.getElementById("clozePrevBtn")) {
-            document.getElementById("clozePrevBtn").onclick = function () {
-              var cur = state.activeClozeNo || 26;
-              setClozeFocus(cur > 26 ? cur - 1 : 35, { scrollCard: true, scrollSlot: true });
-            };
-          }
-          if (document.getElementById("clozeNextBtn")) {
-            document.getElementById("clozeNextBtn").onclick = function () {
-              var cur = state.activeClozeNo || 26;
-              setClozeFocus(cur < 35 ? cur + 1 : 26, { scrollCard: true, scrollSlot: true });
-            };
-          }
-
           body.querySelectorAll("[data-slot-no]").forEach(function (slotBtn) {
             slotBtn.onclick = function (e) {
               e.stopPropagation();
               var qno = parseInt(this.dataset.slotNo, 10);
-              if (e.target && e.target.closest && e.target.closest("[data-slot-clear]")) {
-                clearClozeBlank(qno);
+              var qid = state.pid + "#" + qno;
+              if (state.activeClozeNo === qno && !isQuestionChecked(state.pid, qno) && store.answers[qid]) {
+                delete store.answers[qid];
+                delete store.wrong[qid];
+                saveStore();
+                renderSidebar();
+                updateImmersiveHudProgress();
+                syncClozeDOMInPlace();
                 return;
               }
-              setClozeFocus(qno, { scrollCard: true });
-            };
-          });
-
-          body.querySelectorAll("[data-card-clear]").forEach(function (clrBtn) {
-            clrBtn.onclick = function (e) {
-              e.stopPropagation();
-              clearClozeBlank(parseInt(this.dataset.cardClear, 10));
+              state.activeClozeNo = qno;
+              syncClozeDOMInPlace();
+              var card = document.getElementById("qcard-" + state.activeClozeNo);
+              if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
             };
           });
 
           body.querySelectorAll("[data-cloze-card]").forEach(function (cardEl) {
-            cardEl.onclick = function (e) {
-              if (e.target && e.target.closest && e.target.closest("button")) return;
-              var qno = parseInt(cardEl.dataset.clozeCard, 10);
-              setClozeFocus(qno, { scrollSlot: true });
+            var hdr = cardEl.querySelector(".qu-header");
+            if (!hdr) return;
+            hdr.onclick = function () {
+              state.activeClozeNo = parseInt(cardEl.dataset.clozeCard, 10);
+              syncClozeDOMInPlace();
             };
           });
 
           body.querySelectorAll("[data-wb-letter]").forEach(function (chip) {
             chip.onclick = function (e) {
               if (e.target.closest && e.target.closest("[data-wb-lookup]")) return;
-              applyClozeAnswer(state.activeClozeNo || 26, this.dataset.wbLetter, "wordbank");
+              var L = this.dataset.wbLetter;
+              var no = state.activeClozeNo || 26;
+              var usedByNo = null;
+              var activeRec = store.answers[state.pid + "#" + no];
+              if (activeRec && activeRec.c === L) {
+                usedByNo = no;
+              } else {
+                for (var n = 26; n <= 35; n++) {
+                  var rn = store.answers[state.pid + "#" + n];
+                  if (rn && rn.c === L) { usedByNo = n; break; }
+                }
+              }
+              if (usedByNo != null && !isQuestionChecked(state.pid, usedByNo)) {
+                var uQid = state.pid + "#" + usedByNo;
+                delete store.answers[uQid];
+                delete store.wrong[uQid];
+                state.activeClozeNo = usedByNo;
+                saveStore();
+                renderSidebar();
+                updateImmersiveHudProgress();
+                syncClozeDOMInPlace();
+                return;
+              }
+              var q = questionOf(state.pid, no);
+              if (!q) return;
+              var ok = L === q.answer;
+              var qid = state.pid + "#" + no;
+              store.answers[qid] = { c: L, ok: ok, t: Date.now() };
+              if (isQuestionChecked(state.pid, no)) {
+                if (!ok) {
+                  store.wrong[qid] = { pid: state.pid, no: no, c: L, ans: q.answer, date: new Date().toLocaleDateString() };
+                } else {
+                  delete store.wrong[qid];
+                }
+              }
+              if (no < 35) state.activeClozeNo = no + 1;
+              saveStore();
+              renderSidebar();
+              updateImmersiveHudProgress();
+              syncClozeDOMInPlace();
             };
           });
 
@@ -13089,19 +12652,6 @@
             selectChapter(Math.min(CHAPTERS.length - 1, state.chapIdx + 1), true);
           } else if ((e.key === "l" || e.key === "L") && state.part === "listening") {
             document.getElementById("btnLoopSec").click();
-          } else if (state.tab === "studio" && state.part === "reading" && state.readSec === "secA" && !state.inkMode) {
-            if (e.code === "ArrowLeft") {
-              e.preventDefault();
-              var prevC = (state.activeClozeNo || 26) > 26 ? (state.activeClozeNo - 1) : 35;
-              setClozeFocus(prevC, { scrollCard: true, scrollSlot: true });
-            } else if (e.code === "ArrowRight") {
-              e.preventDefault();
-              var nextC = (state.activeClozeNo || 26) < 35 ? (state.activeClozeNo + 1) : 26;
-              setClozeFocus(nextC, { scrollCard: true, scrollSlot: true });
-            } else if ((e.key === "Backspace" || e.key === "Delete") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-              e.preventDefault();
-              clearClozeBlank(state.activeClozeNo || 26);
-            }
           }
         });
 
