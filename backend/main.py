@@ -905,9 +905,31 @@ def translate_proxy(q: str = "", v: str = ""):
 
 
 _TTS_SEM: Optional[asyncio.Semaphore] = None
+_TTS_INFLIGHT: Dict[str, asyncio.Task] = {}
+_TTS_RATE_BUCKETS: Dict[str, List[float]] = {}
+_TTS_COLD_LIMIT_PER_MIN = 25
 
 
-def _prune_tts_cache_if_needed(max_files: int = 4000, remove_count: int = 500):
+def _check_tts_rate_limit(username: str) -> bool:
+    uname = (username or "").strip().lower()
+    if uname == ADMIN_USERNAME:
+        return True
+    now = time.time()
+    cutoff = now - 60.0
+    hits = [ts for ts in _TTS_RATE_BUCKETS.get(uname, []) if ts > cutoff]
+    if len(hits) >= _TTS_COLD_LIMIT_PER_MIN:
+        _TTS_RATE_BUCKETS[uname] = hits
+        return False
+    hits.append(now)
+    _TTS_RATE_BUCKETS[uname] = hits
+    if len(_TTS_RATE_BUCKETS) > 2000:
+        for k in list(_TTS_RATE_BUCKETS.keys()):
+            if not _TTS_RATE_BUCKETS[k] or _TTS_RATE_BUCKETS[k][-1] <= cutoff:
+                _TTS_RATE_BUCKETS.pop(k, None)
+    return True
+
+
+def _prune_tts_cache_if_needed(max_files: int = 8000, remove_count: int = 800):
     try:
         files = list(TTS_CACHE_DIR.glob("*.mp3"))
         if len(files) > max_files:
@@ -918,14 +940,36 @@ def _prune_tts_cache_if_needed(max_files: int = 4000, remove_count: int = 500):
         pass
 
 
+async def _synthesize_edge_tts_cached(q_clean: str, cache_file: pathlib.Path) -> bytes:
+    global _TTS_SEM
+    if _TTS_SEM is None:
+        _TTS_SEM = asyncio.Semaphore(4)
+    async with _TTS_SEM:
+        if cache_file.exists() and cache_file.stat().st_size > 200:
+            return cache_file.read_bytes()
+        comm = edge_tts.Communicate(q_clean, "en-US-AriaNeural")
+        chunks = []
+        async for chunk in comm.stream():
+            if chunk["type"] == "audio":
+                chunks.append(chunk["data"])
+        audio_bytes = b"".join(chunks)
+    if len(audio_bytes) < 200:
+        raise ValueError("Empty edge-tts stream")
+    try:
+        cache_file.write_bytes(audio_bytes)
+        if os.urandom(1)[0] < 8:
+            _prune_tts_cache_if_needed()
+    except Exception:
+        pass
+    return audio_bytes
+
+
 @app.get("/api/cet/tts")
 async def tts_proxy(q: str = "", authorization: Optional[str] = Header(None)):
-    global _TTS_SEM
     user = get_current_user(authorization)
-    if not TTS_PUBLIC and (user["username"] or "").strip().lower() != ADMIN_USERNAME:
-        raise HTTPException(status_code=403, detail="当前朗读接口仅对管理员账号开放（可通过环境变量 CET_TTS_PUBLIC=1 全员开启）")
-
-    q_clean = (q or "").strip()[:1500]
+    uname = (user["username"] or "").strip().lower()
+    max_len = 1500 if uname == ADMIN_USERNAME else 420
+    q_clean = re.sub(r"\s+", " ", (q or "").strip())[:max_len]
     if not q_clean:
         raise HTTPException(status_code=400, detail="Missing q")
 
@@ -938,53 +982,50 @@ async def tts_proxy(q: str = "", authorization: Optional[str] = Header(None)):
             headers={
                 "Cache-Control": "private, max-age=2592000",
                 "Access-Control-Allow-Origin": "*",
+                "X-TTS-Cache": "HIT",
             },
         )
 
-    if _TTS_SEM is None:
-        _TTS_SEM = asyncio.Semaphore(4)
+    if not _check_tts_rate_limit(uname):
+        raise HTTPException(status_code=429, detail="朗读请求过于频繁，请稍后再试")
 
     try:
-        async with _TTS_SEM:
-            comm = edge_tts.Communicate(q_clean, "en-US-AriaNeural")
-            chunks = []
-            async for chunk in comm.stream():
-                if chunk["type"] == "audio":
-                    chunks.append(chunk["data"])
-            audio_bytes = b"".join(chunks)
-        if len(audio_bytes) < 200:
-            raise ValueError("Empty edge-tts stream")
+        task = _TTS_INFLIGHT.get(cache_key)
+        if task is None or task.done():
+            task = asyncio.create_task(_synthesize_edge_tts_cached(q_clean, cache_file))
+            _TTS_INFLIGHT[cache_key] = task
         try:
-            cache_file.write_bytes(audio_bytes)
-            if os.urandom(1)[0] < 8:
-                _prune_tts_cache_if_needed()
-        except Exception:
-            pass
+            audio_bytes = await task
+        finally:
+            if _TTS_INFLIGHT.get(cache_key) is task and task.done():
+                _TTS_INFLIGHT.pop(cache_key, None)
+
         return Response(
             content=audio_bytes,
             media_type="audio/mpeg",
             headers={
                 "Cache-Control": "private, max-age=2592000",
                 "Access-Control-Allow-Origin": "*",
+                "X-TTS-Cache": "MISS",
             },
         )
     except Exception as e:
-        # Fallback to Youdao for short words if edge-tts ever fails
-        try:
-            yd_url = "https://dict.youdao.com/dictvoice?audio=" + urllib.parse.quote(q_clean[:120]) + "&type=2"
-            req1 = urllib.request.Request(
-                yd_url,
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0"},
-            )
-            with urllib.request.urlopen(req1, timeout=5) as r1:
-                body = r1.read()
-                if len(body) > 200:
-                    return Response(
-                        content=body,
-                        media_type="audio/mpeg",
-                        headers={"Cache-Control": "public, max-age=604800", "Access-Control-Allow-Origin": "*"},
-                    )
-        except Exception:
-            pass
+        if len(q_clean) <= 120:
+            try:
+                yd_url = "https://dict.youdao.com/dictvoice?audio=" + urllib.parse.quote(q_clean) + "&type=2"
+                req1 = urllib.request.Request(
+                    yd_url,
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0"},
+                )
+                with urllib.request.urlopen(req1, timeout=5) as r1:
+                    body = r1.read()
+                    if len(body) > 200:
+                        return Response(
+                            content=body,
+                            media_type="audio/mpeg",
+                            headers={"Cache-Control": "public, max-age=604800", "Access-Control-Allow-Origin": "*"},
+                        )
+            except Exception:
+                pass
         raise HTTPException(status_code=502, detail=str(e))
 

@@ -8242,8 +8242,12 @@
           return (window.location.protocol !== "file:") ? "" : "http://127.0.0.1:8095";
         }
 
+        function canUseCloudTts() {
+          return !!(authState && authState.token && authState.user);
+        }
+
         function fetchTtsAudioUrl(sentenceText) {
-          if (!isPpdayUser()) return Promise.reject(new Error("TTS restricted to ppday"));
+          if (!canUseCloudTts()) return Promise.reject(new Error("Cloud TTS requires login"));
           var key = sentenceText.trim();
           if (!key) return Promise.reject(new Error("Empty"));
           if (_ttsAudioBlobCache[key]) return Promise.resolve(_ttsAudioBlobCache[key]);
@@ -8287,7 +8291,7 @@
           if (window.location.protocol === "file:" || isShort) {
             wordAudio.src = "https://dict.youdao.com/dictvoice?audio=" + q + "&type=2";
             wordAudio.play().catch(function () {
-              if (isPpdayUser()) {
+              if (canUseCloudTts()) {
                 fetchTtsAudioUrl(raw).then(function (objUrl) {
                   wordAudio.src = objUrl;
                   return wordAudio.play();
@@ -8300,7 +8304,7 @@
                 fallbackTTS(raw);
               }
             });
-          } else if (isPpdayUser()) {
+          } else if (canUseCloudTts()) {
             fetchTtsAudioUrl(raw).then(function (objUrl) {
               wordAudio.src = objUrl;
               return wordAudio.play();
@@ -8316,6 +8320,9 @@
 
         var _cachedEnVoice = null;
         var _activeUtterances = [];
+        var _lastSpeechCancelAt = 0;
+        var _shownGuestTtsTip = false;
+        var _ttsWatchdogTimer = null;
 
         function cleanTextForEnglishTTS(rawText) {
           return String(rawText || "")
@@ -8328,54 +8335,55 @@
             .trim();
         }
 
-        function pickBestEnglishVoice() {
+        function pickBestEnglishVoice(localOnly) {
           if (!("speechSynthesis" in window)) return null;
           var voices = [];
           try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
-          if (!voices.length) return _cachedEnVoice;
+          if (!voices.length) return localOnly ? null : _cachedEnVoice;
           var best = null;
           var bestScore = -1;
           for (var i = 0; i < voices.length; i++) {
             var v = voices[i];
             var lang = String(v.lang || "").toLowerCase();
             if (lang.indexOf("en") !== 0) continue;
+            if (localOnly && !v.localService) continue;
             var name = String(v.name || "");
             var low = name.toLowerCase();
-            var score = 10;
+            var isGoogleRemote = (low.indexOf("google") !== -1 && !v.localService);
+            var score = 15;
             if (lang === "en-us" || lang === "en_us") score += 12;
             else if (lang === "en-gb" || lang === "en_gb") score += 8;
-            if (low.indexOf("natural") !== -1 || low.indexOf("neural") !== -1) {
+
+            if ((low.indexOf("natural") !== -1 || low.indexOf("neural") !== -1) && !isGoogleRemote) {
               score += 100;
               if (low.indexOf("aria") !== -1) score += 15;
               else if (low.indexOf("jenny") !== -1) score += 12;
               else if (low.indexOf("guy") !== -1 || low.indexOf("ana") !== -1 || low.indexOf("sonia") !== -1) score += 8;
-            } else if (low.indexOf("google us english") !== -1) {
-              score += 80;
-            } else if (low.indexOf("google uk english") !== -1) {
-              score += 74;
-            } else if (low.indexOf("enhanced") !== -1 || low.indexOf("premium") !== -1 || low.indexOf("siri") !== -1) {
-              score += 70;
-            } else if (low.indexOf("samantha") !== -1 || low.indexOf("alex") !== -1 || low.indexOf("daniel") !== -1 || low.indexOf("ava") !== -1) {
-              score += 60;
-            } else if (low.indexOf("zira") !== -1 || low.indexOf("mark") !== -1 || low.indexOf("aria") !== -1) {
-              score += 38;
+            } else if (v.localService) {
+              score += 65;
+              if (low.indexOf("enhanced") !== -1 || low.indexOf("premium") !== -1 || low.indexOf("siri") !== -1) score += 20;
+              else if (low.indexOf("samantha") !== -1 || low.indexOf("alex") !== -1 || low.indexOf("daniel") !== -1 || low.indexOf("ava") !== -1) score += 15;
+              else if (low.indexOf("zira") !== -1 || low.indexOf("mark") !== -1 || low.indexOf("aria") !== -1) score += 10;
+            } else if (isGoogleRemote) {
+              // 国内网络下 Google 在线语音不可达易静音，仅在无本地离线英文语音时才兜底
+              score = 5;
             }
             if (score > bestScore) {
               bestScore = score;
               best = v;
             }
           }
-          if (best) _cachedEnVoice = best;
+          if (!localOnly && best) _cachedEnVoice = best;
           return best;
         }
 
         if ("speechSynthesis" in window) {
           try {
-            pickBestEnglishVoice();
+            pickBestEnglishVoice(false);
             if (typeof window.speechSynthesis.addEventListener === "function") {
-              window.speechSynthesis.addEventListener("voiceschanged", pickBestEnglishVoice);
+              window.speechSynthesis.addEventListener("voiceschanged", function () { pickBestEnglishVoice(false); });
             } else {
-              window.speechSynthesis.onvoiceschanged = pickBestEnglishVoice;
+              window.speechSynthesis.onvoiceschanged = function () { pickBestEnglishVoice(false); };
             }
           } catch (e) {}
         }
@@ -8407,14 +8415,14 @@
           return out.length ? out : [clean];
         }
 
-        function speakParagraphWithBrowserTTS(clean, mySession, btnEl) {
+        function speakParagraphWithBrowserTTS(clean, mySession, btnEl, forceLocalOnly) {
           if (!("speechSynthesis" in window)) {
             stopParagraphTTS();
             toast(t("当前浏览器不支持语音朗读，建议使用 Edge 或 Chrome", "Browser speech synthesis not supported"));
             return;
           }
           var chunks = splitBrowserTtsChunks(clean);
-          var voice = pickBestEnglishVoice();
+          var voice = pickBestEnglishVoice(!!forceLocalOnly);
           _activeUtterances = [];
 
           function playChunk(idx) {
@@ -8423,46 +8431,81 @@
               stopParagraphTTS();
               return;
             }
+            if (_ttsWatchdogTimer) { clearTimeout(_ttsWatchdogTimer); _ttsWatchdogTimer = null; }
             var u = new SpeechSynthesisUtterance(chunks[idx]);
             u.lang = (voice && voice.lang) ? voice.lang : "en-US";
             if (voice) u.voice = voice;
             u.rate = 0.96;
             u.pitch = 1.0;
+            var started = false;
+
             u.onstart = function () {
+              started = true;
+              if (_ttsWatchdogTimer) { clearTimeout(_ttsWatchdogTimer); _ttsWatchdogTimer = null; }
               if (mySession === _paraTtsSession && _activeParaBtn === btnEl && btnEl) {
                 var sp = btnEl.querySelector("span");
                 if (sp) sp.textContent = t("停止朗读", "Stop");
               }
             };
             u.onend = function () {
+              if (_ttsWatchdogTimer) { clearTimeout(_ttsWatchdogTimer); _ttsWatchdogTimer = null; }
               if (mySession === _paraTtsSession && _paraPlaying) {
                 playChunk(idx + 1);
               }
             };
             u.onerror = function (ev) {
+              if (_ttsWatchdogTimer) { clearTimeout(_ttsWatchdogTimer); _ttsWatchdogTimer = null; }
               var errCode = ev && ev.error ? String(ev.error) : "";
               if (errCode === "canceled" || errCode === "interrupted") return;
+              if (idx === 0 && !forceLocalOnly && voice && !voice.localService) {
+                speakParagraphWithBrowserTTS(clean, mySession, btnEl, true);
+                return;
+              }
               if (mySession === _paraTtsSession && _paraPlaying) {
                 playChunk(idx + 1);
               }
             };
             _activeUtterances.push(u);
             if (_activeUtterances.length > 6) _activeUtterances.shift();
+
+            // 若选中的在线音色在 2.2s 内未发声（如网络屏蔽），自动切回本地离线语音重播，杜绝静音
+            if (idx === 0 && !forceLocalOnly && voice && !voice.localService) {
+              _ttsWatchdogTimer = setTimeout(function () {
+                if (!started && mySession === _paraTtsSession && _paraPlaying) {
+                  try { window.speechSynthesis.cancel(); _lastSpeechCancelAt = Date.now(); } catch (e) {}
+                  setTimeout(function () {
+                    if (mySession === _paraTtsSession && _paraPlaying) {
+                      speakParagraphWithBrowserTTS(clean, mySession, btnEl, true);
+                    }
+                  }, 80);
+                }
+              }, 2200);
+            }
+
             try {
+              if (window.speechSynthesis.paused) window.speechSynthesis.resume();
               window.speechSynthesis.speak(u);
             } catch (e) {
               stopParagraphTTS();
             }
           }
 
-          try { window.speechSynthesis.cancel(); } catch (e) {}
-          playChunk(0);
+          // 规避 Chromium 著名的 cancel() 紧接 speak() 吞音 Bug：刚 cancel 过时延迟 75ms 再播
+          var waitMs = (Date.now() - _lastSpeechCancelAt < 80) ? 75 : 0;
+          if (waitMs > 0) {
+            setTimeout(function () {
+              if (mySession === _paraTtsSession && _paraPlaying) playChunk(0);
+            }, waitMs);
+          } else {
+            playChunk(0);
+          }
         }
 
         function stopParagraphTTS() {
           _paraTtsSession++;
           _paraPlaying = false;
           _activeUtterances = [];
+          if (_ttsWatchdogTimer) { clearTimeout(_ttsWatchdogTimer); _ttsWatchdogTimer = null; }
           try {
             wordAudio.onended = null;
             wordAudio.onerror = null;
@@ -8470,7 +8513,12 @@
             wordAudio.pause();
           } catch (e) {}
           if ("speechSynthesis" in window) {
-            try { window.speechSynthesis.cancel(); } catch (e) {}
+            try {
+              if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                window.speechSynthesis.cancel();
+                _lastSpeechCancelAt = Date.now();
+              }
+            } catch (e) {}
           }
           if (_activeParaBtn) {
             _activeParaBtn.classList.remove("is-speaking");
@@ -8494,18 +8542,23 @@
           var mySession = _paraTtsSession;
           _activeParaBtn = btnEl;
           _paraPlaying = true;
+          var useCloud = canUseCloudTts();
           if (btnEl) {
             btnEl.classList.add("is-speaking");
             var sp = btnEl.querySelector("span");
             if (sp) {
               if (!btnEl.dataset.origLabel) btnEl.dataset.origLabel = sp.textContent;
-              sp.textContent = isPpdayUser() ? t("加载语音…", "Loading…") : t("停止朗读", "Stop");
+              sp.textContent = useCloud ? t("加载语音…", "Loading…") : t("停止朗读", "Stop");
             }
           }
 
-          // 普通用户走零服务器开销的浏览器原生语音（优先 Edge 微软 Natural 神经音 / Google US English），ppday 独享后端 edge-tts
-          if (!isPpdayUser()) {
-            speakParagraphWithBrowserTTS(clean, mySession, btnEl);
+          // 方案 B：已登录用户享后端 edge-tts AI 真人神经语音（磁盘共享缓存 + 防刷限流）；未登录游客走修复后的浏览器本地朗读
+          if (!useCloud) {
+            if (!_shownGuestTtsTip) {
+              _shownGuestTtsTip = true;
+              toast(t("当前为浏览器本地朗读，登录后可免费升级 AI 真人神经语音", "Using browser voice · Sign in for free AI neural voice"));
+            }
+            speakParagraphWithBrowserTTS(clean, mySession, btnEl, false);
             return;
           }
 
@@ -8544,7 +8597,7 @@
               .catch(function () {
                 if (mySession !== _paraTtsSession || !_paraPlaying) return;
                 if (idx === 0) {
-                  speakParagraphWithBrowserTTS(clean, mySession, btnEl);
+                  speakParagraphWithBrowserTTS(clean, mySession, btnEl, false);
                 } else {
                   playSentenceIdx(idx + 1);
                 }
@@ -8556,15 +8609,23 @@
         function fallbackTTS(text) {
           var clean = cleanTextForEnglishTTS(text);
           if (!clean || !("speechSynthesis" in window)) return;
-          try {
-            window.speechSynthesis.cancel();
-            var u = new SpeechSynthesisUtterance(clean);
-            var voice = pickBestEnglishVoice();
-            u.lang = (voice && voice.lang) ? voice.lang : "en-US";
-            if (voice) u.voice = voice;
-            u.rate = 0.95;
-            window.speechSynthesis.speak(u);
-          } catch (e) {}
+          var doSpeak = function () {
+            try {
+              var u = new SpeechSynthesisUtterance(clean);
+              var voice = pickBestEnglishVoice(false);
+              u.lang = (voice && voice.lang) ? voice.lang : "en-US";
+              if (voice) u.voice = voice;
+              u.rate = 0.95;
+              if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+              window.speechSynthesis.speak(u);
+            } catch (e) {}
+          };
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            try { window.speechSynthesis.cancel(); _lastSpeechCancelAt = Date.now(); } catch (e) {}
+            setTimeout(doSpeak, 75);
+          } else {
+            doSpeak();
+          }
         }
 
         function positionPopoverSafely(anchorX, anchorTop, anchorBottom) {
