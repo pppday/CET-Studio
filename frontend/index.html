@@ -6990,13 +6990,15 @@
             state.preImmersiveSnap = {
               langView: state.langView,
               markMode: state.markMode,
-              examHideStem: state.examHideStem
+              examHideStem: state.examHideStem,
+              listenMode: state.listenMode
             };
           }
           state.examTimerSec = getExamStdMinutes() * 60;
           state.tab = "studio";
           state.immersive = true;
           state.sbMobileOpen = false;
+          state.listenMode = "exam";
           state.langView = "blur";
           state.examHideStem = true;
           state.markMode = true;
@@ -7019,7 +7021,7 @@
           updateImmersiveHudProgress();
           startImmersiveTimer();
           renderMainBody();
-          toast(t("已进入" + getExamLabel() + "考场模考：默认盲听遮罩 + 标注模式（可手动切换，完成后点「交卷阅卷」）", "Started " + getExamCode() + " Mock Exam: Blind Mask + Mark Mode enabled"));
+          toast(t("已进入" + getExamLabel() + "考场模考：听力已切至「全真模考」+ 标注模式（可手动切换，完成后点「交卷阅卷」）", "Started " + getExamCode() + " Mock Exam: Listening set to Exam Mode + Mark Mode"));
         }
 
         function restorePreImmersivePrefs() {
@@ -7029,6 +7031,9 @@
             state.langView = state.preImmersiveSnap.langView;
             state.markMode = !!state.preImmersiveSnap.markMode;
             state.examHideStem = !!state.preImmersiveSnap.examHideStem;
+            if (state.preImmersiveSnap.listenMode) {
+              state.listenMode = state.preImmersiveSnap.listenMode;
+            }
             state.preImmersiveSnap = null;
             document.body.classList.toggle("mark-mode", state.markMode);
           }
