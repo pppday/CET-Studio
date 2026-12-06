@@ -8314,9 +8314,155 @@
           }
         }
 
+        var _cachedEnVoice = null;
+        var _activeUtterances = [];
+
+        function cleanTextForEnglishTTS(rawText) {
+          return String(rawText || "")
+            .replace(/\(\s*[\u4e00-\u9fa5][^()]*\)/g, "")
+            .replace(/（\s*[\u4e00-\u9fa5][^（）]*）/g, "")
+            .replace(/[\u4e00-\u9fa5]+/g, " ")
+            .replace(/[“”]/g, '"')
+            .replace(/[‘’]/g, "'")
+            .replace(/\s+/g, " ")
+            .trim();
+        }
+
+        function pickBestEnglishVoice() {
+          if (!("speechSynthesis" in window)) return null;
+          var voices = [];
+          try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+          if (!voices.length) return _cachedEnVoice;
+          var best = null;
+          var bestScore = -1;
+          for (var i = 0; i < voices.length; i++) {
+            var v = voices[i];
+            var lang = String(v.lang || "").toLowerCase();
+            if (lang.indexOf("en") !== 0) continue;
+            var name = String(v.name || "");
+            var low = name.toLowerCase();
+            var score = 10;
+            if (lang === "en-us" || lang === "en_us") score += 12;
+            else if (lang === "en-gb" || lang === "en_gb") score += 8;
+            if (low.indexOf("natural") !== -1 || low.indexOf("neural") !== -1) {
+              score += 100;
+              if (low.indexOf("aria") !== -1) score += 15;
+              else if (low.indexOf("jenny") !== -1) score += 12;
+              else if (low.indexOf("guy") !== -1 || low.indexOf("ana") !== -1 || low.indexOf("sonia") !== -1) score += 8;
+            } else if (low.indexOf("google us english") !== -1) {
+              score += 80;
+            } else if (low.indexOf("google uk english") !== -1) {
+              score += 74;
+            } else if (low.indexOf("enhanced") !== -1 || low.indexOf("premium") !== -1 || low.indexOf("siri") !== -1) {
+              score += 70;
+            } else if (low.indexOf("samantha") !== -1 || low.indexOf("alex") !== -1 || low.indexOf("daniel") !== -1 || low.indexOf("ava") !== -1) {
+              score += 60;
+            } else if (low.indexOf("zira") !== -1 || low.indexOf("mark") !== -1 || low.indexOf("aria") !== -1) {
+              score += 38;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              best = v;
+            }
+          }
+          if (best) _cachedEnVoice = best;
+          return best;
+        }
+
+        if ("speechSynthesis" in window) {
+          try {
+            pickBestEnglishVoice();
+            if (typeof window.speechSynthesis.addEventListener === "function") {
+              window.speechSynthesis.addEventListener("voiceschanged", pickBestEnglishVoice);
+            } else {
+              window.speechSynthesis.onvoiceschanged = pickBestEnglishVoice;
+            }
+          } catch (e) {}
+        }
+
+        function splitBrowserTtsChunks(clean) {
+          var sents = splitTtsSentences(clean);
+          var out = [];
+          for (var i = 0; i < sents.length; i++) {
+            var s = sents[i].trim();
+            if (!s) continue;
+            if (s.length <= 180) {
+              out.push(s);
+            } else {
+              var sub = s.match(/[^,;]+[,;]?/g) || [s];
+              var buf = "";
+              for (var j = 0; j < sub.length; j++) {
+                var part = sub[j].trim();
+                if (!part) continue;
+                if (buf && (buf.length + part.length + 1) > 180) {
+                  out.push(buf);
+                  buf = part;
+                } else {
+                  buf = buf ? (buf + " " + part) : part;
+                }
+              }
+              if (buf) out.push(buf);
+            }
+          }
+          return out.length ? out : [clean];
+        }
+
+        function speakParagraphWithBrowserTTS(clean, mySession, btnEl) {
+          if (!("speechSynthesis" in window)) {
+            stopParagraphTTS();
+            toast(t("当前浏览器不支持语音朗读，建议使用 Edge 或 Chrome", "Browser speech synthesis not supported"));
+            return;
+          }
+          var chunks = splitBrowserTtsChunks(clean);
+          var voice = pickBestEnglishVoice();
+          _activeUtterances = [];
+
+          function playChunk(idx) {
+            if (mySession !== _paraTtsSession || !_paraPlaying) return;
+            if (idx >= chunks.length) {
+              stopParagraphTTS();
+              return;
+            }
+            var u = new SpeechSynthesisUtterance(chunks[idx]);
+            u.lang = (voice && voice.lang) ? voice.lang : "en-US";
+            if (voice) u.voice = voice;
+            u.rate = 0.96;
+            u.pitch = 1.0;
+            u.onstart = function () {
+              if (mySession === _paraTtsSession && _activeParaBtn === btnEl && btnEl) {
+                var sp = btnEl.querySelector("span");
+                if (sp) sp.textContent = t("停止朗读", "Stop");
+              }
+            };
+            u.onend = function () {
+              if (mySession === _paraTtsSession && _paraPlaying) {
+                playChunk(idx + 1);
+              }
+            };
+            u.onerror = function (ev) {
+              var errCode = ev && ev.error ? String(ev.error) : "";
+              if (errCode === "canceled" || errCode === "interrupted") return;
+              if (mySession === _paraTtsSession && _paraPlaying) {
+                playChunk(idx + 1);
+              }
+            };
+            _activeUtterances.push(u);
+            if (_activeUtterances.length > 6) _activeUtterances.shift();
+            try {
+              window.speechSynthesis.speak(u);
+            } catch (e) {
+              stopParagraphTTS();
+            }
+          }
+
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+          playChunk(0);
+        }
+
         function stopParagraphTTS() {
           _paraTtsSession++;
           _paraPlaying = false;
+          _activeUtterances = [];
           try {
             wordAudio.onended = null;
             wordAudio.onerror = null;
@@ -8337,11 +8483,7 @@
         }
 
         function toggleSpeakParagraph(text, btnEl) {
-          if (!isPpdayUser()) {
-            toast(t("朗读本段功能当前仅对 ppday 账号开放", "Read Aloud is currently exclusive to ppday"));
-            return;
-          }
-          var clean = String(text || "").replace(/\(\s*[\u4e00-\u9fa5]+\s*\)/g, "").replace(/\s+/g, " ").trim().slice(0, 1400);
+          var clean = cleanTextForEnglishTTS(text).slice(0, 1400);
           if (!clean) return;
           if (_activeParaBtn === btnEl && _paraPlaying) {
             stopParagraphTTS();
@@ -8357,8 +8499,14 @@
             var sp = btnEl.querySelector("span");
             if (sp) {
               if (!btnEl.dataset.origLabel) btnEl.dataset.origLabel = sp.textContent;
-              sp.textContent = t("加载语音…", "Loading…");
+              sp.textContent = isPpdayUser() ? t("加载语音…", "Loading…") : t("停止朗读", "Stop");
             }
+          }
+
+          // 普通用户走零服务器开销的浏览器原生语音（优先 Edge 微软 Natural 神经音 / Google US English），ppday 独享后端 edge-tts
+          if (!isPpdayUser()) {
+            speakParagraphWithBrowserTTS(clean, mySession, btnEl);
+            return;
           }
 
           var sentences = splitTtsSentences(clean);
@@ -8396,8 +8544,7 @@
               .catch(function () {
                 if (mySession !== _paraTtsSession || !_paraPlaying) return;
                 if (idx === 0) {
-                  stopParagraphTTS();
-                  fallbackTTS(clean);
+                  speakParagraphWithBrowserTTS(clean, mySession, btnEl);
                 } else {
                   playSentenceIdx(idx + 1);
                 }
@@ -8407,13 +8554,17 @@
         }
 
         function fallbackTTS(text) {
-          if ("speechSynthesis" in window) {
+          var clean = cleanTextForEnglishTTS(text);
+          if (!clean || !("speechSynthesis" in window)) return;
+          try {
             window.speechSynthesis.cancel();
-            var u = new SpeechSynthesisUtterance(text);
-            u.lang = "en-US";
+            var u = new SpeechSynthesisUtterance(clean);
+            var voice = pickBestEnglishVoice();
+            u.lang = (voice && voice.lang) ? voice.lang : "en-US";
+            if (voice) u.voice = voice;
             u.rate = 0.95;
             window.speechSynthesis.speak(u);
-          }
+          } catch (e) {}
         }
 
         function positionPopoverSafely(anchorX, anchorTop, anchorBottom) {
@@ -10734,7 +10885,7 @@
                     '<span class="para-idx">Paragraph ' + p.p + '</span>' +
                     '<span class="para-loc-pill" data-para-loc-pill></span>' +
                   '</div>' +
-                  (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(p.en) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
+                  '<button class="para-tts" data-speak="' + esc(p.en) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' +
                 '</div>' +
                 '<div class="para-en" data-mark-qid="' + esc(state.pid + "#L" + state.chapIdx) + '" data-mark-key="p' + p.p + '">' + tokenizeInteractiveEnglish(p.en, locSnippets) + '</div>' +
                 (state.langView !== "en" && p.zh ? '<div class="para-zh">' + esc(p.zh) + '</div>' : '') +
@@ -11503,7 +11654,7 @@
                     '<button type="button" class="para-used-pill" data-para-used-pill></button>' +
                     '<span class="para-loc-pill" data-para-loc-pill></span>' +
                   '</div>' +
-                  (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
+                  '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' +
                 '</div>' +
                 '<div class="para-en" data-mark-qid="' + esc(state.pid + "#secB") + '" data-mark-key="p' + (pLetter || (lineIdx + 1)) + '">' + tokenizeInteractiveEnglish(pBody, paraSnippets, pLetter) + '</div>' +
                 (state.langView === "bilingual" ? '<div class="para-zh" data-auto-zh="' + esc(pBody) + '">' + esc((state.paraZhCache && state.paraZhCache[pBody]) || t("正在加载段落译文…", "Translating paragraph…")) + '</div>' : '') +
@@ -11622,7 +11773,7 @@
                     '<span class="para-idx">Paragraph ' + pNum + '</span>' +
                     '<span class="para-loc-pill" data-para-loc-pill></span>' +
                   '</div>' +
-                  (isPpdayUser() ? '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' : '') +
+                  '<button class="para-tts" data-speak="' + esc(pBody) + '">' + SVG_SPEAK + '<span>' + t('朗读本段', 'Read Aloud') + '</span></button>' +
                 '</div>' +
                 '<div class="para-en" data-mark-qid="' + esc(state.pid + "#secC" + passageNo) + '" data-mark-key="p' + pNum + '">' + tokenizeInteractiveEnglish(pBody, locSnippets) + '</div>' +
                 (state.langView === "bilingual" ? '<div class="para-zh" data-auto-zh="' + esc(pBody) + '">' + esc((state.paraZhCache && state.paraZhCache[pBody]) || t("正在加载段落译文…", "Translating paragraph…")) + '</div>' : '') +
@@ -11693,7 +11844,7 @@
               '<div class="sc-head">' +
                 '<h2>' + t('参考范文与提纲', 'Model Essay & Outline') + '</h2>' +
                 '<div style="display:flex;gap:6px;align-items:center;">' +
-                  (isPpdayUser() && state.showModelEssay && w.model ? '<button class="tp-btn" data-speak="' + esc(w.model) + '">' + SVG_SPEAK + '<span>' + t('朗读', 'Speak') + '</span></button>' : '') +
+                  (state.showModelEssay && w.model ? '<button class="tp-btn" data-speak="' + esc(w.model) + '">' + SVG_SPEAK + '<span>' + t('朗读', 'Speak') + '</span></button>' : '') +
                   '<button class="vt-chip ' + (state.showModelEssay ? 'on' : '') + '" id="btnToggleModelCard">' + (state.showModelEssay ? t('隐藏范文', 'Hide Model') : t('显示范文与提纲', 'Show Model & Outline')) + '</button>' +
                 '</div>' +
               '</div>' +
@@ -11791,7 +11942,7 @@
                 '<div class="q-unit">' +
                   '<div class="qu-header">' +
                     '<span class="qu-num">' + t('第 ' + (idx + 1) + ' 句拆解', 'Sentence ' + (idx + 1) + ' Breakdown') + '</span>' +
-                    (isPpdayUser() && s.target ? '<button class="para-tts" data-speak="' + esc(s.target) + '">' + SVG_SPEAK + '<span>' + t('朗读', 'Speak') + '</span></button>' : '') +
+                    (s.target ? '<button class="para-tts" data-speak="' + esc(s.target) + '">' + SVG_SPEAK + '<span>' + t('朗读', 'Speak') + '</span></button>' : '') +
                   '</div>' +
                   (s.target
                     ? '<div class="para-block" data-raw-en="' + esc(s.target) + '" style="padding:10px 12px;margin-bottom:8px;background:var(--bg-sidebar);">' +
@@ -11812,7 +11963,7 @@
               '<div class="sc-head">' +
                 '<h2>' + t('参考译文与逐句拆解', 'Reference Translation & Analysis') + '</h2>' +
                 '<div style="display:flex;gap:6px;align-items:center;">' +
-                  (isPpdayUser() && state.showTransRef && tr.reference ? '<button class="tp-btn" data-speak="' + esc(tr.reference) + '">' + SVG_SPEAK + '<span>' + t('朗读', 'Speak') + '</span></button>' : '') +
+                  (state.showTransRef && tr.reference ? '<button class="tp-btn" data-speak="' + esc(tr.reference) + '">' + SVG_SPEAK + '<span>' + t('朗读', 'Speak') + '</span></button>' : '') +
                   '<button class="vt-chip ' + (state.showTransRef ? 'on' : '') + '" id="btnToggleTransCard">' + (state.showTransRef ? t('隐藏译文', 'Hide Reference') : t('显示参考译文', 'Show Reference')) + '</button>' +
                 '</div>' +
               '</div>' +
