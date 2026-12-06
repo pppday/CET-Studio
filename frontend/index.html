@@ -5951,7 +5951,7 @@
          1. 顺序探测加载器 & 按需加载整套试卷 (Q1–55 + 写作 + 翻译 + 原卷PDF映射)
          ============================================================================ */
       var ASSET_VER = window.location.protocol === "file:" ? "" : "?v=2";
-      var PAPER_VER = window.location.protocol === "file:" ? "" : "?v=5";
+      var PAPER_VER = window.location.protocol === "file:" ? "" : "?v=6";
       var CANDIDATE_BASES = window.location.protocol === "file:"
         ? [
             "./配套交互刷题与在线听力网页版/data/",
@@ -9774,6 +9774,7 @@
           var markers = [];
           if (locSnippets && locSnippets.length) {
             locSnippets.forEach(function (item) {
+              if (paraLetter && item.ansPara && item.ansPara !== paraLetter) return;
               var raw = item.rawLoc || item.snippet || "";
               var span = matchLocatorSpanInText(working, raw);
               if (!span && paraLetter && item.ansPara === paraLetter) {
@@ -10272,7 +10273,7 @@
               targetPara = slotEl.closest(".para-block");
             } else {
               var q = questionOf(state.pid, activeQ);
-              if (q && q.answer && /^[A-O]$/.test(q.answer)) {
+              if (q && q.answer && /^[A-Z]$/.test(q.answer)) {
                 targetPara = document.getElementById("match-para-" + q.answer);
                 scrollAnchor = targetPara;
               }
@@ -11135,20 +11136,15 @@
             var pLetter = m ? (m[1] || m[2]) : "";
             var pBody = m ? m[3] : trimmed;
 
-            // 筛选属于该段的定位句；若某题答案对应本段但片段未精确命中，自动回退高亮本段首句
-            var paraSnippets = allLocSnippets.slice();
+            // 仅筛选答案属于本段的定位句；若该题无定位句或未精确命中，tokenizeInteractiveEnglish 会自动回退高亮本段首句
+            var paraSnippets = allLocSnippets.filter(function (item) {
+              return !pLetter || item.ansPara === pLetter;
+            });
             qs.forEach(function (mq) {
-              if (mq.answer === pLetter) {
-                var matched = false;
-                for (var i = 0; i < paraSnippets.length; i++) {
-                  if (paraSnippets[i].no === mq.no && matchLocatorSpanInText(pBody, paraSnippets[i].snippet)) {
-                    matched = true;
-                    break;
-                  }
-                }
-                if (!matched) {
-                  var firstSent = (pBody.match(/^[^.!?]+[.!?]/) || [pBody.slice(0, 120)])[0];
-                  paraSnippets.push({ no: mq.no, snippet: firstSent });
+              if (pLetter && mq.answer === pLetter) {
+                var hasItem = paraSnippets.some(function (it) { return it.no === mq.no; });
+                if (!hasItem) {
+                  paraSnippets.push({ no: mq.no, rawLoc: "", ansPara: pLetter });
                 }
               }
             });
