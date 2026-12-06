@@ -906,26 +906,43 @@ def translate_proxy(q: str = "", v: str = ""):
 
 _TTS_SEM: Optional[asyncio.Semaphore] = None
 _TTS_INFLIGHT: Dict[str, asyncio.Task] = {}
-_TTS_RATE_BUCKETS: Dict[str, List[float]] = {}
-_TTS_COLD_LIMIT_PER_MIN = 25
+_TTS_IP_BUCKETS: Dict[str, List[float]] = {}
+_TTS_GLOBAL_BUCKET: List[float] = []
+_TTS_IP_COLD_LIMIT_PER_MIN = 20
+_TTS_GLOBAL_COLD_LIMIT_PER_MIN = 90
 
 
-def _check_tts_rate_limit(username: str) -> bool:
-    uname = (username or "").strip().lower()
-    if uname == ADMIN_USERNAME:
+def _client_ip_from_request(request: Request) -> str:
+    for hdr in ("cf-connecting-ip", "x-real-ip", "x-forwarded-for"):
+        val = (request.headers.get(hdr) or "").strip()
+        if val:
+            return val.split(",")[0].strip()[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+def _check_tts_anti_abuse(client_ip: str, is_admin: bool) -> bool:
+    if is_admin:
         return True
     now = time.time()
     cutoff = now - 60.0
-    hits = [ts for ts in _TTS_RATE_BUCKETS.get(uname, []) if ts > cutoff]
-    if len(hits) >= _TTS_COLD_LIMIT_PER_MIN:
-        _TTS_RATE_BUCKETS[uname] = hits
+
+    global _TTS_GLOBAL_BUCKET
+    _TTS_GLOBAL_BUCKET = [ts for ts in _TTS_GLOBAL_BUCKET if ts > cutoff]
+    if len(_TTS_GLOBAL_BUCKET) >= _TTS_GLOBAL_COLD_LIMIT_PER_MIN:
         return False
+
+    hits = [ts for ts in _TTS_IP_BUCKETS.get(client_ip, []) if ts > cutoff]
+    if len(hits) >= _TTS_IP_COLD_LIMIT_PER_MIN:
+        _TTS_IP_BUCKETS[client_ip] = hits
+        return False
+
     hits.append(now)
-    _TTS_RATE_BUCKETS[uname] = hits
-    if len(_TTS_RATE_BUCKETS) > 2000:
-        for k in list(_TTS_RATE_BUCKETS.keys()):
-            if not _TTS_RATE_BUCKETS[k] or _TTS_RATE_BUCKETS[k][-1] <= cutoff:
-                _TTS_RATE_BUCKETS.pop(k, None)
+    _TTS_IP_BUCKETS[client_ip] = hits
+    _TTS_GLOBAL_BUCKET.append(now)
+    if len(_TTS_IP_BUCKETS) > 3000:
+        for k in list(_TTS_IP_BUCKETS.keys()):
+            if not _TTS_IP_BUCKETS[k] or _TTS_IP_BUCKETS[k][-1] <= cutoff:
+                _TTS_IP_BUCKETS.pop(k, None)
     return True
 
 
@@ -965,13 +982,13 @@ async def _synthesize_edge_tts_cached(q_clean: str, cache_file: pathlib.Path) ->
 
 
 @app.get("/api/cet/tts")
-async def tts_proxy(q: str = "", authorization: Optional[str] = Header(None)):
-    user = get_current_user(authorization)
-    uname = (user["username"] or "").strip().lower()
-    max_len = 1500 if uname == ADMIN_USERNAME else 420
+async def tts_proxy(request: Request, q: str = "", authorization: Optional[str] = Header(None)):
+    uname = (_extract_token_username(authorization) or "").strip().lower()
+    is_admin = (uname == ADMIN_USERNAME)
+    max_len = 1500 if is_admin else 380
     q_clean = re.sub(r"\s+", " ", (q or "").strip())[:max_len]
-    if not q_clean:
-        raise HTTPException(status_code=400, detail="Missing q")
+    if not q_clean or not re.search(r"[A-Za-z]", q_clean):
+        raise HTTPException(status_code=400, detail="Invalid q")
 
     cache_key = hashlib.sha256(q_clean.encode("utf-8")).hexdigest()[:32]
     cache_file = TTS_CACHE_DIR / f"{cache_key}.mp3"
@@ -980,14 +997,15 @@ async def tts_proxy(q: str = "", authorization: Optional[str] = Header(None)):
             content=cache_file.read_bytes(),
             media_type="audio/mpeg",
             headers={
-                "Cache-Control": "private, max-age=2592000",
+                "Cache-Control": "public, max-age=2592000",
                 "Access-Control-Allow-Origin": "*",
                 "X-TTS-Cache": "HIT",
             },
         )
 
-    if not _check_tts_rate_limit(uname):
-        raise HTTPException(status_code=429, detail="朗读请求过于频繁，请稍后再试")
+    client_ip = _client_ip_from_request(request)
+    if not _check_tts_anti_abuse(client_ip, is_admin):
+        raise HTTPException(status_code=429, detail="朗读频率触发防刷保护，已切换本地语音")
 
     try:
         task = _TTS_INFLIGHT.get(cache_key)
@@ -1004,7 +1022,7 @@ async def tts_proxy(q: str = "", authorization: Optional[str] = Header(None)):
             content=audio_bytes,
             media_type="audio/mpeg",
             headers={
-                "Cache-Control": "private, max-age=2592000",
+                "Cache-Control": "public, max-age=2592000",
                 "Access-Control-Allow-Origin": "*",
                 "X-TTS-Cache": "MISS",
             },

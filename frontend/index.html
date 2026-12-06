@@ -8243,20 +8243,23 @@
         }
 
         function canUseCloudTts() {
-          return !!(authState && authState.token && authState.user);
+          return true;
         }
 
         function fetchTtsAudioUrl(sentenceText) {
-          if (!canUseCloudTts()) return Promise.reject(new Error("Cloud TTS requires login"));
           var key = sentenceText.trim();
           if (!key) return Promise.reject(new Error("Empty"));
           if (_ttsAudioBlobCache[key]) return Promise.resolve(_ttsAudioBlobCache[key]);
           if (_ttsAudioPromiseCache[key]) return _ttsAudioPromiseCache[key];
           var url = getTtsApiBase() + "/api/cet/tts?q=" + encodeURIComponent(key);
-          var headers = (authState && authState.token) ? { "Authorization": "Bearer " + authState.token } : {};
+          var headers = (isPpdayUser() && authState && authState.token) ? { "Authorization": "Bearer " + authState.token } : {};
           var p = fetch(url, { headers: headers })
             .then(function (res) {
-              if (!res.ok) throw new Error("TTS HTTP " + res.status);
+              if (!res.ok) {
+                var err = new Error("TTS HTTP " + res.status);
+                err.status = res.status;
+                throw err;
+              }
               return res.blob();
             })
             .then(function (blob) {
@@ -8552,17 +8555,8 @@
             }
           }
 
-          // 方案 B：已登录用户享后端 edge-tts AI 真人神经语音（磁盘共享缓存 + 防刷限流）；未登录游客走修复后的浏览器本地朗读
-          if (!useCloud) {
-            if (!_shownGuestTtsTip) {
-              _shownGuestTtsTip = true;
-              toast(t("当前为浏览器本地朗读，登录后可免费升级 AI 真人神经语音", "Using browser voice · Sign in for free AI neural voice"));
-            }
-            speakParagraphWithBrowserTTS(clean, mySession, btnEl, false);
-            return;
-          }
-
-          var sentences = splitTtsSentences(clean);
+          // 全员免费直享 AI 真人神经语音（磁盘共享缓存）；触发防刷限流 (429) 或异常时无缝降级本地语音兜底
+          var sentences = splitBrowserTtsChunks(clean);
           function playSentenceIdx(idx) {
             if (mySession !== _paraTtsSession || !_paraPlaying) return;
             if (idx >= sentences.length) {
@@ -8594,12 +8588,16 @@
                 wordAudio.src = objUrl;
                 return wordAudio.play();
               })
-              .catch(function () {
+              .catch(function (err) {
                 if (mySession !== _paraTtsSession || !_paraPlaying) return;
-                if (idx === 0) {
-                  speakParagraphWithBrowserTTS(clean, mySession, btnEl, false);
+                var remText = sentences.slice(idx).join(" ").trim();
+                if (err && err.status === 429) {
+                  toast(t("朗读频次较高，已自动切换为本地语音继续朗读", "Rate limit reached · switched to local voice"));
+                }
+                if (remText) {
+                  speakParagraphWithBrowserTTS(remText, mySession, btnEl, false);
                 } else {
-                  playSentenceIdx(idx + 1);
+                  stopParagraphTTS();
                 }
               });
           }
