@@ -984,23 +984,6 @@
       transform: rotate(-10deg) translateY(-0.5px);
       color: var(--mark);
     }
-    .vt-ink-badge {
-      position: absolute;
-      top: 4px;
-      right: 4px;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: var(--mark);
-      opacity: 0;
-      transform: scale(0);
-      pointer-events: none;
-      transition: transform 0.24s cubic-bezier(0.3, 1.22, 0.5, 1), opacity 0.2s ease;
-    }
-    .vt-tool-seg.has-ink .vt-ink-badge {
-      opacity: 0.9;
-      transform: scale(1);
-    }
     .vt-tool-seg.is-ink-on .vt-seg-clear {
       max-width: 0 !important;
       width: 0 !important;
@@ -9290,10 +9273,6 @@
             if (lblU) lblU.textContent = t("撤销", "Undo");
             if (lblC) lblC.textContent = t("清空", "Clear");
           }
-          var grp = document.getElementById("vtMarkGroup");
-          if (grp) {
-            grp.classList.toggle("has-ink", hasInkInCurrentSection());
-          }
         }
 
         function bindInkCanvasEvents(canvas) {
@@ -9947,13 +9926,12 @@
           var tHtml = "";
           var secChecked = isCurrentSectionChecked();
           var hasSecMarks = hasMarksInCurrentSection();
-          var hasSecInk = hasInkInCurrentSection();
           var toolSegHtml =
-            '<div class="vt-seg vt-tool-seg' + (state.markMode ? ' is-mark-on' : '') + (state.inkMode ? ' is-ink-on' : '') + (hasSecMarks ? ' has-marks' : '') + (hasSecInk ? ' has-ink' : '') + '" id="vtMarkGroup">' +
+            '<div class="vt-seg vt-tool-seg' + (state.markMode ? ' is-mark-on' : '') + (state.inkMode ? ' is-ink-on' : '') + (hasSecMarks ? ' has-marks' : '') + '" id="vtMarkGroup">' +
               '<span class="vt-seg-thumb" aria-hidden="true"></span>' +
               '<button type="button" class="vt-seg-btn' + (!state.markMode && !state.inkMode ? ' active' : '') + '" id="vtModeLookup" data-tool="lookup" title="' + t("点词/拖选查翻译 (H 循环切换)", "Word Lookup (H to cycle)") + '">' + t("查词", "Lookup") + '</button>' +
               '<button type="button" class="vt-seg-btn' + (state.markMode ? ' active' : '') + '" id="vtMarkMode" data-tool="mark" title="' + t("点词/拖选画重点，再点擦除 (H 循环切换)", "Highlight Mode (H to cycle)") + '"><span class="vt-mark-label">' + t("标注", "Mark") + '</span></button>' +
-              '<button type="button" class="vt-seg-btn' + (state.inkMode ? ' active' : '') + '" id="vtInkMode" data-tool="ink" title="' + t("卷面自由手写墨迹 (H 循环切换 · E 橡皮 · Ctrl+Z 撤销)", "Handwriting Pen (H to cycle · E Eraser · Ctrl+Z Undo)") + '"><svg class="vt-ink-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.6 2.4a1.6 1.6 0 0 1 2.2 2.2L5.9 12.5 2.5 13.5l1-3.4 8.1-7.7Z"/><path d="M9.8 4.2l2.2 2.2"/></svg>' + t("手写", "Pen") + '<span class="vt-ink-badge" aria-hidden="true"></span></button>' +
+              '<button type="button" class="vt-seg-btn' + (state.inkMode ? ' active' : '') + '" id="vtInkMode" data-tool="ink" title="' + t("卷面自由手写墨迹 (H 循环切换 · E 橡皮 · Ctrl+Z 撤销)", "Handwriting Pen (H to cycle · E Eraser · Ctrl+Z Undo)") + '"><svg class="vt-ink-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.6 2.4a1.6 1.6 0 0 1 2.2 2.2L5.9 12.5 2.5 13.5l1-3.4 8.1-7.7Z"/><path d="M9.8 4.2l2.2 2.2"/></svg>' + t("手写", "Pen") + '</button>' +
               '<button type="button" class="vt-seg-clear" id="vtClearMarks" title="' + t("清空本节标注", "Clear section marks") + '" aria-label="' + t("清空本节标注", "Clear section marks") + '">✕</button>' +
             '</div>';
 
