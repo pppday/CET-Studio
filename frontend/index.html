@@ -2243,17 +2243,24 @@
       color: #fff;
     }
 
+    .tp-head-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 8px;
+      margin-bottom: 8px;
+    }
     .tp-word {
       font-family: var(--font-serif);
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 700;
       color: var(--text-primary);
-      line-height: 1.35;
-      margin-bottom: 8px;
+      line-height: 1.3;
       word-break: normal;
       overflow-wrap: break-word;
     }
     .tp-word.is-phrase {
+      flex: 1 0 100%;
       font-size: 13px;
       font-weight: 400;
       line-height: 1.55;
@@ -2265,23 +2272,115 @@
       max-height: 76px;
       overflow-y: auto;
     }
+    .tp-phonetic {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 1px 5px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .tp-phonetic:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+    .tp-exams {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .tp-exam-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+      line-height: 1.45;
+    }
+    .tp-exam-pill.is-cet {
+      color: var(--crimson);
+      border-color: rgba(185, 28, 28, 0.22);
+      background: rgba(185, 28, 28, 0.06);
+    }
+    [data-theme="dark"] .tp-exam-pill.is-cet {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.28);
+      background: rgba(248, 113, 113, 0.1);
+    }
     .tp-dict-sec {
       font-size: 13px;
       line-height: 1.6;
       color: var(--text-primary);
       background: var(--bg-subtle);
-      padding: 8px 10px;
-      border-radius: 6px;
+      padding: 9px 11px;
+      border-radius: 7px;
       margin-bottom: 8px;
-      max-height: 130px;
+      max-height: 190px;
       overflow-y: auto;
     }
-    .tp-phrases {
-      font-size: 12px;
+    .tp-sense-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .tp-sense-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 7px;
+      align-items: baseline;
+    }
+    .tp-pos {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
       color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 0 5px;
+      line-height: 1.55;
+      min-width: 34px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .tp-tran {
+      color: var(--text-primary);
+      font-weight: 500;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .tp-sent-trans {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.65;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+    .tp-phrases {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-hairline);
+      line-height: 1.55;
+    }
+    .tp-phrases-label {
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .tp-root-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
       margin-top: 5px;
       padding-top: 5px;
       border-top: 1px dashed var(--border-hairline);
+      line-height: 1.5;
     }
     .tp-note-input {
       width: 100%;
@@ -5942,7 +6041,11 @@
         <button class="tp-add-btn" id="popAddVocabBtn">+ 加入单词本</button>
       </div>
     </div>
-    <div class="tp-word" id="popWord">word</div>
+    <div class="tp-head-row" id="popHeadRow">
+      <div class="tp-word" id="popWord">word</div>
+      <span class="tp-phonetic" id="popPhonetic" style="display:none;" title="点击朗读发音"></span>
+      <span class="tp-exams" id="popExams" style="display:none;"></span>
+    </div>
     <div class="tp-dict-sec" id="popMeaning">正在查询释义…</div>
     <input type="text" class="tp-note-input" id="popCustomNote" placeholder="添加个人笔记或同义替换备注（回车或点击加入单词本保存）…" />
   </div>
@@ -7988,11 +8091,15 @@
         function lookupLocalDict(rawText) {
           var clean = rawText.trim().toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, "");
           if (!clean) return null;
-          var candidates = [clean];
-          if (clean.endsWith("ies")) candidates.push(clean.slice(0, -3) + "y");
-          if (clean.endsWith("es")) candidates.push(clean.slice(0, -2), clean.slice(0, -1));
+          var dictMap = window.__CET4_DICT || DICT;
+          if (dictMap[clean]) {
+            return { root: clean, entry: dictMap[clean], exact: true };
+          }
+          var candidates = [];
+          if (clean.endsWith("ies") && clean.length > 4) candidates.push(clean.slice(0, -3) + "y");
+          if (clean.endsWith("es") && clean.length > 4) candidates.push(clean.slice(0, -2), clean.slice(0, -1));
           if (clean.endsWith("s") && clean.length > 3) candidates.push(clean.slice(0, -1));
-          if (clean.endsWith("ied")) candidates.push(clean.slice(0, -3) + "y");
+          if (clean.endsWith("ied") && clean.length > 4) candidates.push(clean.slice(0, -3) + "y");
           if (clean.endsWith("ed") && clean.length > 4) {
             candidates.push(clean.slice(0, -2), clean.slice(0, -1));
             if (clean.slice(-3, -2) === clean.slice(-4, -3)) candidates.push(clean.slice(0, -3));
@@ -8005,14 +8112,104 @@
           if (clean.endsWith("er") && clean.length > 4) candidates.push(clean.slice(0, -2), clean.slice(0, -1));
           if (clean.endsWith("est") && clean.length > 5) candidates.push(clean.slice(0, -3), clean.slice(0, -2));
 
-          var dictMap = window.__CET4_DICT || DICT;
           for (var i = 0; i < candidates.length; i++) {
             var c = candidates[i];
-            if (dictMap[c]) {
-              return { root: c, entry: dictMap[c] };
+            if (c && dictMap[c]) {
+              return { root: c, entry: dictMap[c], exact: false };
             }
           }
           return null;
+        }
+
+        function cleanDictClauseText(raw) {
+          var txt = String(raw || "").replace(/\t+/g, " ").replace(/\s+/g, " ").trim();
+          if (!txt) return "";
+          var parts = txt.split(/[;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
+          var kept = [];
+          for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            if (p.indexOf("人名") !== -1) continue;
+            if (/^[<＜（(]?(?:古|旧|罕|废)[>＞）)]/.test(p) && kept.length >= 2) continue;
+            kept.push(p);
+            if (kept.length >= 4) break;
+          }
+          return (kept.length ? kept : parts.slice(0, 3)).join("；");
+        }
+
+        function parseLocalDictSenses(rawT) {
+          var txt = String(rawT || "").replace(/\t+/g, " ").replace(/\s+/g, " ").trim();
+          if (!txt) return [];
+          var re = /(?:^|[;；]\s*)([a-zA-Z]{1,6}\.)\s*/g;
+          var matches = [];
+          var m;
+          while ((m = re.exec(txt)) !== null) {
+            matches.push({ pos: m[1], idx: m.index, end: m.index + m[0].length });
+          }
+          if (!matches.length) {
+            var cleaned = cleanDictClauseText(txt);
+            return cleaned ? [{ pos: "", tran: cleaned }] : [];
+          }
+          var out = [];
+          for (var i = 0; i < matches.length; i++) {
+            var start = matches[i].end;
+            var end = i + 1 < matches.length ? matches[i + 1].idx : txt.length;
+            var body = cleanDictClauseText(txt.slice(start, end));
+            if (body) out.push({ pos: matches[i].pos, tran: body });
+            if (out.length >= 4) break;
+          }
+          return out;
+        }
+
+        function cleanLocalPhrases(rawP) {
+          if (!rawP) return [];
+          return String(rawP)
+            .split("|")
+            .map(function (s) { return s.replace(/\t+/g, " ").replace(/\s+/g, " ").trim(); })
+            .filter(function (s) { return s && s.length <= 56; })
+            .slice(0, 3);
+        }
+
+        var DICT_CACHE_LS_KEY = "cet_dict_cache_v2";
+        function loadDictLsCache() {
+          if (window.__CET_TRANS_CACHE_V2) return window.__CET_TRANS_CACHE_V2;
+          var obj = Object.create(null);
+          try {
+            var raw = localStorage.getItem(DICT_CACHE_LS_KEY);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object") {
+                Object.keys(parsed).forEach(function (k) { obj[k] = parsed[k]; });
+              }
+            }
+          } catch (e) {}
+          window.__CET_TRANS_CACHE_V2 = obj;
+          return obj;
+        }
+        function saveDictCacheEntry(key, val) {
+          var cache = loadDictLsCache();
+          cache[key] = val;
+          try {
+            var keys = Object.keys(cache);
+            if (keys.length > 260) {
+              keys.slice(0, keys.length - 220).forEach(function (k) { delete cache[k]; });
+            }
+            localStorage.setItem(DICT_CACHE_LS_KEY, JSON.stringify(cache));
+          } catch (e) {}
+        }
+        function formatSensesToPlainText(senses, fallbackTrans) {
+          if (senses && senses.length) {
+            return senses.map(function (s) { return (s.pos ? s.pos + " " : "") + s.tran; }).join("；");
+          }
+          return fallbackTrans || "";
+        }
+        function buildSensesHTML(senses) {
+          if (!senses || !senses.length) return "";
+          return '<div class="tp-sense-list">' + senses.map(function (s) {
+            if (s.pos) {
+              return '<div class="tp-sense-row"><span class="tp-pos">' + esc(s.pos) + '</span><span class="tp-tran">' + esc(s.tran) + '</span></div>';
+            }
+            return '<div class="tp-tran">' + esc(s.tran) + '</div>';
+          }).join("") + '</div>';
         }
 
         var _activeParaBtn = null;
@@ -8245,9 +8442,13 @@
 
           var wordCount = clean.split(/\s+/).length;
           var isSingleWord = wordCount === 1;
+          var cacheKey = (isSingleWord && clean !== clean.toUpperCase()) ? clean.toLowerCase() : clean;
           var localHit = isSingleWord ? lookupLocalDict(clean) : null;
+          var localExact = !!(localHit && localHit.exact);
+          var localSenses = localHit ? parseLocalDictSenses(localHit.entry.t) : [];
+          var localPhrases = localExact ? cleanLocalPhrases(localHit.entry.p) : [];
 
-          // 提取词组内命中的四六级核心实词（过滤基礎停用词如 the/one/hand/your，优先展示重点词汇）
+          // 仅提取词组内精确命中的核心实词（杜绝把 Famously 拆错成 famous 形容词）
           var STOP_WORDS = {
             the:1,and:1,for:1,are:1,but:1,not:1,you:1,all:1,any:1,can:1,had:1,her:1,was:1,one:1,our:1,out:1,
             day:1,get:1,has:1,him:1,his:1,how:1,man:1,new:1,now:1,old:1,see:1,two:1,way:1,who:1,boy:1,did:1,
@@ -8264,21 +8465,25 @@
               var lw = w.toLowerCase();
               if (lw.length < 4 || STOP_WORDS[lw]) return;
               var h = lookupLocalDict(w);
-              if (h && !seenRoots[h.root] && !STOP_WORDS[h.root]) {
-                seenRoots[h.root] = true;
-                phraseHits.push({ word: w, root: h.root, entry: h.entry });
+              if (h && h.exact && !seenRoots[h.root] && !STOP_WORDS[h.root]) {
+                var parsedS = parseLocalDictSenses(h.entry.t);
+                if (parsedS.length) {
+                  seenRoots[h.root] = true;
+                  var shortGloss = (parsedS[0].pos ? parsedS[0].pos + " " : "") + parsedS[0].tran.split("；").slice(0, 2).join("；");
+                  phraseHits.push({ word: w, gloss: shortGloss });
+                }
               }
             });
           }
 
-          var fallbackMeaning = localHit
-            ? localHit.entry.t
-            : (contextZh || (phraseHits.length ? phraseHits.slice(0, 3).map(function (p) { return p.word + ": " + p.entry.t; }).join("；") : t("正在查询释义…", "Looking up…")));
+          var localPlainMeaning = localExact ? formatSensesToPlainText(localSenses, localHit.entry.t) : "";
+          var fallbackMeaning = localPlainMeaning
+            || (contextZh || (phraseHits.length ? phraseHits.slice(0, 3).map(function (p) { return p.word + ": " + p.gloss; }).join("；") : t("正在查询释义…", "Looking up…")));
 
           state.curSelection = {
             word: clean,
             meaning: fallbackMeaning,
-            phrases: localHit && localHit.entry.p ? localHit.entry.p : "",
+            phrases: localPhrases.join(" | "),
             contextEn: contextEn || "",
             contextZh: contextZh || "",
             pid: state.pid,
@@ -8288,8 +8493,15 @@
           };
 
           var wordEl = document.getElementById("popWord");
+          var phoneticEl = document.getElementById("popPhonetic");
+          var examsEl = document.getElementById("popExams");
+          var subTagEl = document.getElementById("popSubTag");
+          var meaningEl = document.getElementById("popMeaning");
+
           wordEl.textContent = clean;
           wordEl.classList.toggle("is-phrase", wordCount > 3);
+          if (phoneticEl) { phoneticEl.style.display = "none"; phoneticEl.textContent = ""; }
+          if (examsEl) { examsEl.style.display = "none"; examsEl.innerHTML = ""; }
 
           document.getElementById("popCustomNote").value = "";
           var addBtn = document.getElementById("popAddVocabBtn");
@@ -8298,29 +8510,108 @@
           addBtn.classList.toggle("added", already);
 
           var breakdownHtml = phraseHits.length
-            ? '<div class="tp-phrases" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-hairline);">' + t("核心词拆解：", "Key words: ") +
-              phraseHits.slice(0, 5).map(function (p) {
-                return '<b>' + esc(p.word) + '</b> ' + esc(p.entry.t);
+            ? '<div class="tp-phrases"><span class="tp-phrases-label">' + t("核心词：", "Key words:") + '</span>' +
+              phraseHits.slice(0, 4).map(function (p) {
+                return '<b>' + esc(p.word) + '</b> ' + esc(p.gloss);
               }).join(" · ") + '</div>'
             : '';
 
-          var cachedTrans = window.__CET_TRANS_CACHE && window.__CET_TRANS_CACHE[clean];
-          var meaningEl = document.getElementById("popMeaning");
-          if (localHit) {
-            document.getElementById("popSubTag").textContent =
-              (localHit.root !== clean.toLowerCase() ? t("词干: ", "Root: ") + localHit.root + " · " : "") + t("四六级核心词典", "CET Core Dictionary");
+          var rootHintHtml = (isSingleWord && localHit && !localExact && localSenses.length)
+            ? '<div class="tp-root-hint">' + t("同根词 ", "Root ") + '<b>' + esc(localHit.root) + '</b>：' + esc(formatSensesToPlainText(localSenses.slice(0, 2), "")) + '</div>'
+            : '';
+
+          function renderHeaderMeta(phonetic, exams) {
+            if (phoneticEl) {
+              if (phonetic) {
+                phoneticEl.textContent = "/" + phonetic + "/";
+                phoneticEl.style.display = "inline-block";
+              } else {
+                phoneticEl.style.display = "none";
+              }
+            }
+            if (examsEl) {
+              if (exams && exams.length) {
+                examsEl.innerHTML = exams.slice(0, 4).map(function (tag) {
+                  var isCet = tag === "CET4" || tag === "CET6";
+                  return '<span class="tp-exam-pill' + (isCet ? ' is-cet' : '') + '">' + esc(tag) + '</span>';
+                }).join("");
+                examsEl.style.display = "inline-flex";
+              } else {
+                examsEl.style.display = "none";
+                examsEl.innerHTML = "";
+              }
+            }
+          }
+
+          function renderStructuredResult(res) {
+            if (!state.curSelection || state.curSelection.word !== clean) return;
+            var senses = Array.isArray(res.senses) ? res.senses : [];
+            var phrases = Array.isArray(res.phrases) && res.phrases.length ? res.phrases : (localExact ? localPhrases : []);
+            var wfs = Array.isArray(res.wfs) ? res.wfs : [];
+            renderHeaderMeta(res.phonetic || "", res.exams || []);
+
+            if (isSingleWord) {
+              subTagEl.textContent = res.engine === "youdao" ? t("权威英汉词典", "Dictionary") : t("词汇释义", "Definition");
+              var plain = formatSensesToPlainText(senses, res.trans || res.dict || "");
+              if (plain) state.curSelection.meaning = plain;
+              if (phrases.length) state.curSelection.phrases = phrases.join(" | ");
+              var html = senses.length
+                ? buildSensesHTML(senses)
+                : '<div class="tp-sent-trans">' + esc(res.trans || res.dict || "") + '</div>';
+              if (phrases.length) {
+                html += '<div class="tp-phrases"><span class="tp-phrases-label">' + t("搭配：", "Collocations:") + '</span>' + esc(phrases.join(" · ")) + '</div>';
+              } else if (wfs.length) {
+                html += '<div class="tp-phrases"><span class="tp-phrases-label">' + t("词态：", "Forms:") + '</span>' + esc(wfs.slice(0, 3).join(" · ")) + '</div>';
+              }
+              meaningEl.innerHTML = html;
+            } else {
+              var extraSenses = senses.filter(function (s) {
+                var tr = String(s && s.tran || "").trim();
+                var mainTr = String(res.trans || "").trim();
+                return tr && (!mainTr || tr !== mainTr);
+              });
+              var isIdiom = res.mode === "phrase" && senses.length > 0;
+              subTagEl.textContent = isIdiom
+                ? t("固定搭配 · 短语词典", "Phrase Dictionary")
+                : t("已选 " + wordCount + " 个词 · 语境翻译", wordCount + " words · Translation");
+              var phrasePlain = res.trans || formatSensesToPlainText(senses, "");
+              if (extraSenses.length && res.trans) {
+                state.curSelection.meaning = res.trans + "（" + formatSensesToPlainText(extraSenses.slice(0, 2), "") + "）";
+              } else {
+                state.curSelection.meaning = phrasePlain;
+              }
+              var pHtml = "";
+              if (res.trans) {
+                pHtml += '<div class="tp-sent-trans">' + esc(res.trans) + '</div>';
+              }
+              if (extraSenses.length) {
+                pHtml += '<div class="tp-phrases">' + buildSensesHTML(extraSenses.slice(0, 2)) + '</div>';
+              }
+              if (!isIdiom) {
+                pHtml += breakdownHtml;
+              }
+              meaningEl.innerHTML = pHtml;
+            }
+            positionPopoverSafely(anchorX, anchorTop, anchorBottom);
+          }
+
+          var dictCache = loadDictLsCache();
+          var cachedRes = dictCache[cacheKey];
+
+          if (cachedRes && (cachedRes.trans || (cachedRes.senses && cachedRes.senses.length))) {
+            renderStructuredResult(cachedRes);
+          } else if (localExact && localSenses.length) {
+            subTagEl.textContent = t("四六级核心词典", "CET Core Dictionary");
             meaningEl.innerHTML =
-              '<div style="font-weight:600;color:var(--text-primary);">' + esc(localHit.entry.t) + '</div>' +
-              (localHit.entry.p ? '<div class="tp-phrases">' + t("搭配：", "Collocations: ") + esc(localHit.entry.p) + '</div>' : '');
-          } else if (cachedTrans && cachedTrans.trans) {
-            document.getElementById("popSubTag").textContent = isSingleWord ? t("词汇释义", "Definition") : t("已选 " + wordCount + " 个词 · 划句翻译", wordCount + " words · Translation");
-            state.curSelection.meaning = cachedTrans.dict ? (cachedTrans.trans + " （" + cachedTrans.dict + "）") : cachedTrans.trans;
+              buildSensesHTML(localSenses) +
+              (localPhrases.length ? '<div class="tp-phrases"><span class="tp-phrases-label">' + t("搭配：", "Collocations:") + '</span>' + esc(localPhrases.join(" · ")) + '</div>' : '');
+          } else if (isSingleWord) {
+            subTagEl.textContent = t("词典查询", "Dictionary");
             meaningEl.innerHTML =
-              '<div style="font-weight:600;color:var(--text-primary);line-height:1.55;">' + esc(cachedTrans.trans) + '</div>' +
-              (cachedTrans.dict ? '<div class="tp-phrases">' + esc(cachedTrans.dict) + '</div>' : '') +
-              breakdownHtml;
+              '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在查询「" + clean + "」精准释义…", "Looking up \"" + clean + "\"…") + '</div>' +
+              rootHintHtml;
           } else {
-            document.getElementById("popSubTag").textContent = isSingleWord ? t("词汇释义", "Definition") : t("已选 " + wordCount + " 个词 · 划句翻译", wordCount + " words · Translation");
+            subTagEl.textContent = t("已选 " + wordCount + " 个词 · 语境翻译", wordCount + " words · Translation");
             meaningEl.innerHTML =
               '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在翻译选中内容…", "Translating selection…") + '</div>' +
               breakdownHtml;
@@ -8334,21 +8625,19 @@
               try { window.__CET_TRANS_CTRL.abort(); } catch (e) {}
               window.__CET_TRANS_CTRL = null;
             }
-            var transSent = "";
-            var dictPos = "";
+            var finalRes = null;
             try {
               if (window.location.protocol !== "file:") {
                 var apiCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
                 window.__CET_TRANS_CTRL = apiCtrl;
                 var apiTimer = apiCtrl ? setTimeout(function () { apiCtrl.abort(); }, 6500) : null;
                 try {
-                  var apiRes = await fetch("/api/cet/translate?q=" + encodeURIComponent(clean), apiCtrl ? { signal: apiCtrl.signal } : undefined);
+                  var apiRes = await fetch("/api/cet/translate?q=" + encodeURIComponent(clean) + "&v=2", apiCtrl ? { signal: apiCtrl.signal } : undefined);
                   if (apiTimer) clearTimeout(apiTimer);
                   if (apiRes.ok) {
                     var apiJson = await apiRes.json();
-                    if (apiJson && apiJson.ok && apiJson.trans) {
-                      transSent = apiJson.trans;
-                      dictPos = apiJson.dict || "";
+                    if (apiJson && apiJson.ok && (apiJson.trans || (apiJson.senses && apiJson.senses.length))) {
+                      finalRes = apiJson;
                     }
                   }
                 } catch (apiErr) {
@@ -8356,7 +8645,8 @@
                   if (!state.curSelection || state.curSelection.word !== clean) return;
                 }
               }
-              if (!transSent && state.curSelection && state.curSelection.word === clean) {
+
+              if (!finalRes && state.curSelection && state.curSelection.word === clean) {
                 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
                 window.__CET_TRANS_CTRL = ctrl;
                 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
@@ -8365,12 +8655,22 @@
                   var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
                   if (timer) clearTimeout(timer);
                   var data = await res.json();
+                  var transSent = "";
+                  var fbSenses = [];
                   if (Array.isArray(data)) {
                     transSent = typeof data[0] === "string" ? data.join("") : data.map(function (x) { return Array.isArray(x) ? x[0] : x; }).join("");
                   }
-                  dictPos = (data[1] || []).map(function (posBlock) {
-                    return (posBlock[0] ? posBlock[0] + ". " : "") + (posBlock[1] || []).slice(0, 4).join("，");
-                  }).join("；");
+                  if (isSingleWord && Array.isArray(data[1])) {
+                    var pMap = { noun: "n.", verb: "v.", adjective: "adj.", adverb: "adv.", preposition: "prep.", conjunction: "conj.", pronoun: "pron." };
+                    data[1].slice(0, 4).forEach(function (posBlock) {
+                      var rp = String(posBlock[0] || "").toLowerCase();
+                      var tr = (posBlock[1] || []).slice(0, 4).join("，");
+                      if (tr) fbSenses.push({ pos: pMap[rp] || (rp ? rp + "." : ""), tran: tr });
+                    });
+                  }
+                  if (transSent || fbSenses.length) {
+                    finalRes = { ok: true, mode: isSingleWord ? "word" : "sentence", engine: "google", trans: transSent, senses: fbSenses, phonetic: "", exams: [], phrases: [], wfs: [] };
+                  }
                 } catch (fbErr) {
                   if (timer) clearTimeout(timer);
                 }
@@ -8378,34 +8678,21 @@
 
               if (!state.curSelection || state.curSelection.word !== clean) return;
 
-              if (transSent) {
-                window.__CET_TRANS_CACHE = window.__CET_TRANS_CACHE || Object.create(null);
-                window.__CET_TRANS_CACHE[clean] = { trans: transSent, dict: dictPos };
-                if (!localHit) {
-                  var finalMeaning = dictPos ? (transSent + " （" + dictPos + "）") : transSent;
-                  state.curSelection.meaning = finalMeaning;
-                  meaningEl.innerHTML =
-                    '<div style="font-weight:600;color:var(--text-primary);line-height:1.55;">' + esc(transSent) + '</div>' +
-                    (dictPos ? '<div class="tp-phrases">' + esc(dictPos) + '</div>' : '') +
-                    breakdownHtml;
-                } else if (dictPos && !localHit.entry.p) {
-                  meaningEl.innerHTML =
-                    '<div style="font-weight:600;color:var(--text-primary);">' + esc(localHit.entry.t) + '</div>' +
-                    '<div class="tp-phrases">' + t("扩展：", "More: ") + esc(dictPos) + '</div>';
-                }
-                positionPopoverSafely(anchorX, anchorTop, anchorBottom);
-              } else if (!localHit) {
+              if (finalRes) {
+                saveDictCacheEntry(cacheKey, finalRes);
+                renderStructuredResult(finalRes);
+              } else if (!localExact) {
                 var retryHtml =
                   '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary);font-size:12.5px;">' +
                   '<span>' + t("翻译请求超时，请稍后重试", "Translation timed out") + '</span>' +
                   '<button type="button" id="popRetryTransBtn" style="padding:2px 9px;border-radius:5px;border:1px solid var(--border-strong);background:var(--bg-surface);color:var(--text-primary);font-size:12px;cursor:pointer;">' + t("重试", "Retry") + '</button>' +
-                  '</div>' + breakdownHtml;
+                  '</div>' + (rootHintHtml || breakdownHtml);
                 meaningEl.innerHTML = retryHtml;
                 var retryBtn = document.getElementById("popRetryTransBtn");
                 if (retryBtn) {
                   retryBtn.onclick = function (ev) {
                     ev.stopPropagation();
-                    meaningEl.innerHTML = '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在重新翻译…", "Retrying…") + '</div>' + breakdownHtml;
+                    meaningEl.innerHTML = '<div style="color:var(--text-muted);font-size:12.5px;">' + t("正在重新翻译…", "Retrying…") + '</div>' + (rootHintHtml || breakdownHtml);
                     fetchAndRenderSelectionTrans();
                   };
                 }
@@ -8414,9 +8701,16 @@
             } catch (err) {}
           }
 
-          if ((!localHit && !(cachedTrans && cachedTrans.trans)) || (localHit && !localHit.entry.p)) {
+          if (!cachedRes) {
             fetchAndRenderSelectionTrans();
           }
+        }
+
+        if (document.getElementById("popPhonetic")) {
+          document.getElementById("popPhonetic").onclick = function (e) {
+            e.stopPropagation();
+            if (state.curSelection) pronounceText(state.curSelection.word);
+          };
         }
 
         document.getElementById("popSpeakBtn").onclick = function (e) {
@@ -8738,8 +9032,15 @@
           }
 
           var localHit = !isPhrase ? lookupLocalDict(clean) : null;
-          var initMeaning = localHit ? localHit.entry.t : (isPhrase ? t("正在后台翻译释义…", "Translating…") : (contextZh || t("正在后台自动匹配释义…", "Fetching meaning…")));
-          var initPhrases = (localHit && localHit.entry.p) ? localHit.entry.p : "";
+          var localExact = !!(localHit && localHit.exact);
+          var rcCacheKey = (!isPhrase && clean !== clean.toUpperCase()) ? clean.toLowerCase() : clean;
+          var rcCached = loadDictLsCache()[rcCacheKey];
+          var cachedPlain = rcCached ? formatSensesToPlainText(rcCached.senses, rcCached.trans || rcCached.dict || "") : "";
+          var localCleanPlain = localExact ? formatSensesToPlainText(parseLocalDictSenses(localHit.entry.t), localHit.entry.t) : "";
+          var initMeaning = cachedPlain || localCleanPlain || (isPhrase ? t("正在后台翻译释义…", "Translating…") : (contextZh || t("正在后台查询精准释义…", "Fetching meaning…")));
+          var initPhrases = (rcCached && rcCached.phrases && rcCached.phrases.length)
+            ? rcCached.phrases.join(" | ")
+            : (localExact && localHit.entry.p ? cleanLocalPhrases(localHit.entry.p).join(" | ") : "");
 
           var entry = {
             word: clean,
@@ -8770,31 +9071,35 @@
           syncWordVocabClassInDOM(clean, true);
           popover.style.display = "none";
 
-          if (localHit) {
-            toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + " — " + localHit.entry.t);
+          if (cachedPlain || localCleanPlain) {
+            var readyPreview = cachedPlain || localCleanPlain;
+            if (readyPreview.length > 48) readyPreview = readyPreview.slice(0, 48) + "…";
+            toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + " — " + readyPreview);
           } else {
             toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + t("（正在同步释义…）", " (fetching meaning…)"));
             try {
               var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-              var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 3000) : null;
-              var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&dt=bd&q=" + encodeURIComponent(clean);
-              var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+              var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 5000) : null;
+              var apiUrl = getTtsApiBase() + "/api/cet/translate?q=" + encodeURIComponent(clean) + "&v=2";
+              var res = await fetch(apiUrl, ctrl ? { signal: ctrl.signal } : undefined);
               if (timer) clearTimeout(timer);
-              var data = await res.json();
-              var transSent = (data[0] || []).map(function (x) { return x[0]; }).join("");
-              var dictPos = !isPhrase ? (data[1] || []).map(function (posBlock) {
-                return (posBlock[0] ? posBlock[0] + ". " : "") + (posBlock[1] || []).slice(0, 4).join("，");
-              }).join("；") : "";
-              var finalMeaning = dictPos ? (transSent + " （" + dictPos + "）") : transSent;
-              if (finalMeaning) {
-                entry.meaning = finalMeaning;
-                saveStore();
-                if (state.tab === "vocab") renderVocabTab();
-                var transPreview = transSent.length > 42 ? (transSent.slice(0, 42) + "…") : transSent;
-                toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + " — " + transPreview);
+              var data = res.ok ? await res.json() : null;
+              if (data && data.ok) {
+                saveDictCacheEntry(rcCacheKey, data);
+                var finalMeaning = isPhrase
+                  ? (data.trans || formatSensesToPlainText(data.senses, ""))
+                  : formatSensesToPlainText(data.senses, data.trans || data.dict || "");
+                if (finalMeaning) {
+                  entry.meaning = finalMeaning;
+                  if (data.phrases && data.phrases.length) entry.phrases = data.phrases.join(" | ");
+                  saveStore();
+                  if (state.tab === "vocab") renderVocabTab();
+                  var transPreview = finalMeaning.length > 46 ? (finalMeaning.slice(0, 46) + "…") : finalMeaning;
+                  toast(t("★ 已标记并计入生词本：", "★ Saved to Vocab: ") + preview + " — " + transPreview);
+                }
               }
             } catch (err) {
-              entry.meaning = contextZh || (isPhrase ? t("做题标记词句", "Saved phrase") : t("做题标记生词", "Saved vocab"));
+              entry.meaning = contextZh || (localHit ? formatSensesToPlainText(parseLocalDictSenses(localHit.entry.t), localHit.entry.t) : (isPhrase ? t("做题标记词句", "Saved phrase") : t("做题标记生词", "Saved vocab")));
               saveStore();
               if (state.tab === "vocab") renderVocabTab();
             }

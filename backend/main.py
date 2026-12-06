@@ -10,8 +10,9 @@ import sqlite3
 import pathlib
 import urllib.request
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 import edge_tts
 from fastapi import FastAPI, HTTPException, Header, Request
 from fastapi.responses import Response, JSONResponse
@@ -539,14 +540,215 @@ def push_sync(req: SyncRequest, authorization: Optional[str] = Header(None)):
         conn.close()
 
 
-@lru_cache(maxsize=4096)
-def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
+_TRANS_POOL = ThreadPoolExecutor(max_workers=4)
+
+_POS_ABBR_MAP = {
+    "noun": "n.",
+    "verb": "v.",
+    "adjective": "adj.",
+    "adverb": "adv.",
+    "preposition": "prep.",
+    "conjunction": "conj.",
+    "pronoun": "pron.",
+    "interjection": "int.",
+    "exclamation": "int.",
+    "abbreviation": "abbr.",
+    "determiner": "det.",
+    "article": "art.",
+    "auxiliary verb": "aux.",
+    "modal verb": "modal.",
+}
+
+_EXAM_PRIORITY = ["CET4", "CET6", "考研", "IELTS", "TOEFL", "GRE", "高中", "初中", "商务英语"]
+
+
+def _norm_headword(s: str) -> str:
+    return re.sub(r"[^a-z0-9'\- ]+", "", (s or "").lower()).strip()
+
+
+def _headword_matches(rp: str, q_clean: str, strict_exact: bool) -> bool:
+    rp_n = _norm_headword(rp)
+    q_n = _norm_headword(q_clean)
+    if not rp_n or not q_n:
+        return False
+    if rp_n == q_n:
+        return True
+    if strict_exact:
+        return False
+    rp_w = rp_n.split()
+    q_w = q_n.split()
+    if len(rp_w) != len(q_w) or len(rp_w) < 2:
+        return False
+    return all(a == b or a.rstrip("s") == b.rstrip("s") for a, b in zip(rp_w, q_w))
+
+
+def _clean_sense_text(raw: str) -> str:
+    txt = re.sub(r"\s+", " ", (raw or "").replace("\t", " ")).strip()
+    if not txt:
+        return ""
+    raw_parts = [p.strip() for p in re.split(r"[;；]", txt) if p.strip()]
+    modern: List[str] = []
+    archaic: List[str] = []
+    for p in raw_parts:
+        if "人名" in p:
+            continue
+        # Trim verbose AI-explainer colon tails (keep grammar-note colons like "squeeze 的过去式：挤压")
+        if "：" in p:
+            head, tail = p.split("：", 1)
+            head_s = head.strip()
+            tail_s = tail.strip()
+            if (
+                len(head_s) >= 2
+                and len(tail_s) >= 12
+                and not re.search(r"(过去式|过去分词|现在分词|分词|复数|形容词|比较级|最高级|单数)$", head_s)
+            ):
+                p = head_s
+        if re.match(r"^[<＜（(]?(古|旧|罕|废|方)[>＞）)]", p):
+            archaic.append(p)
+        else:
+            modern.append(p)
+    chosen = modern[:5] if modern else archaic[:3]
+    out = "；".join(chosen).strip("；;，, ")
+    if len(out) > 120:
+        out = "；".join(chosen[:3]).strip("；;，, ")
+    return out
+
+
+def _split_pos_and_tran(pos_raw: str, tran_raw: str):
+    pos = (pos_raw or "").strip()
+    tran = (tran_raw or "").strip()
+    if not pos and tran:
+        m = re.match(r"^([a-zA-Z]{1,6}\.)\s*(.+)$", tran)
+        if m:
+            pos = m.group(1)
+            tran = m.group(2).strip()
+    if pos:
+        low_p = pos.lower().rstrip(".")
+        if low_p in _POS_ABBR_MAP:
+            pos = _POS_ABBR_MAP[low_p]
+        elif not pos.endswith(".") and re.match(r"^[a-zA-Z]{1,6}$", pos):
+            pos = pos.lower() + "."
+    return pos, _clean_sense_text(tran)
+
+
+def _extract_youdao_ec(data: Dict[str, Any], q_clean: str, strict_exact: bool) -> Optional[Dict[str, Any]]:
+    ec = data.get("ec")
+    if not isinstance(ec, dict):
+        return None
+    word = ec.get("word")
+    if isinstance(word, list):
+        word = word[0] if word else None
+    if not isinstance(word, dict):
+        return None
+
+    rp = word.get("return-phrase")
+    if isinstance(rp, dict):
+        rp = (rp.get("l") or {}).get("i", "")
+    if not isinstance(rp, str) or not _headword_matches(rp, q_clean, strict_exact):
+        return None
+
+    phonetic = (word.get("usphone") or word.get("ukphone") or "").strip().strip("/")
+    raw_exams = ec.get("exam_type") or []
+    exams: List[str] = []
+    if isinstance(raw_exams, list):
+        for tag in _EXAM_PRIORITY:
+            if tag in raw_exams and tag not in exams:
+                exams.append(tag)
+        exams = exams[:4]
+
+    senses: List[Dict[str, str]] = []
+    seen_senses = set()
+    for item in (word.get("trs") or [])[:6]:
+        if not isinstance(item, dict):
+            continue
+        pos_raw = ""
+        tran_raw = ""
+        if item.get("tran"):
+            pos_raw = str(item.get("pos") or "")
+            tran_raw = str(item.get("tran") or "")
+        elif isinstance(item.get("tr"), list):
+            for sub in item["tr"]:
+                l_obj = sub.get("l") if isinstance(sub, dict) else None
+                i_list = l_obj.get("i") if isinstance(l_obj, dict) else None
+                if isinstance(i_list, list) and i_list:
+                    tran_raw = "".join(str(x) for x in i_list if isinstance(x, str))
+                    break
+        pos, tran = _split_pos_and_tran(pos_raw, tran_raw)
+        if not tran:
+            continue
+        dedup_key = (pos.lower(), tran)
+        if dedup_key in seen_senses:
+            continue
+        seen_senses.add(dedup_key)
+        senses.append({"pos": pos, "tran": tran})
+        if len(senses) >= 4:
+            break
+
+    if not senses:
+        return None
+
+    phrases: List[str] = []
+    if strict_exact:
+        raw_phrs = ((data.get("phrs") or {}).get("phrs") or [])
+        if isinstance(raw_phrs, list):
+            for ph in raw_phrs[:6]:
+                if not isinstance(ph, dict):
+                    continue
+                hw = str(ph.get("headword") or "").strip()
+                tr = re.sub(r"\s+", " ", str(ph.get("translation") or "").replace("\t", " ")).strip()
+                if not hw or not tr:
+                    continue
+                if len(hw) > 36 or len(tr) > 30:
+                    continue
+                phrases.append(f"{hw}（{tr}）")
+                if len(phrases) >= 3:
+                    break
+
+    wfs: List[str] = []
+    if strict_exact:
+        for item in (word.get("wfs") or [])[:4]:
+            wf = item.get("wf") if isinstance(item, dict) else None
+            if isinstance(wf, dict) and wf.get("name") and wf.get("value"):
+                wfs.append(f"{wf['name']}: {wf['value']}")
+
+    compact_parts = [f"{s['pos']} {s['tran']}".strip() for s in senses]
+    return {
+        "headword": rp.strip(),
+        "phonetic": phonetic,
+        "exams": exams,
+        "senses": senses,
+        "phrases": phrases,
+        "wfs": wfs,
+        "trans": senses[0]["tran"],
+        "dict": "；".join(compact_parts),
+    }
+
+
+def _query_youdao_dict(q_clean: str, strict_exact: bool = True) -> Optional[Dict[str, Any]]:
+    ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
+    endpoints = [
+        "https://dict.youdao.com/jsonapi_s?doctype=json&jsonversion=4&q=" + urllib.parse.quote(q_clean),
+        "https://dict.youdao.com/jsonapi?q=" + urllib.parse.quote(q_clean),
+    ]
+    for u in endpoints:
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": ua})
+            with urllib.request.urlopen(req, timeout=2.2) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            parsed = _extract_youdao_ec(d, q_clean, strict_exact=strict_exact)
+            if parsed:
+                return parsed
+        except Exception:
+            continue
+    return None
+
+
+def _query_google_gtx(q_clean: str, is_single_word: bool) -> Dict[str, Any]:
     ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
     trans_sent = ""
+    senses: List[Dict[str, str]] = []
     dict_pos = ""
-    is_short_word = (len(q_clean.split()) <= 2 and len(q_clean) <= 32)
 
-    # Engine 1 (Fastest ~0.18s): Google translate.googleapis.com gtx (returns both translation & word POS)
     try:
         u1 = (
             "https://translate.googleapis.com/translate_a/single"
@@ -556,19 +758,20 @@ def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
         req1 = urllib.request.Request(u1, headers={"User-Agent": ua})
         with urllib.request.urlopen(req1, timeout=2.5) as r1:
             data = json.loads(r1.read().decode("utf-8"))
-        trans_sent = "".join(x[0] for x in (data[0] or []) if x and x[0])
-        if is_short_word and len(data) > 1 and isinstance(data[1], list):
-            pos_parts = []
+        trans_sent = "".join(x[0] for x in (data[0] or []) if x and x[0]).strip()
+        if is_single_word and len(data) > 1 and isinstance(data[1], list):
             for block in data[1][:4]:
                 if isinstance(block, list) and len(block) >= 2 and isinstance(block[1], list):
-                    prefix = (str(block[0]) + ". ") if block[0] else ""
-                    pos_parts.append(prefix + "，".join(str(w) for w in block[1][:4]))
-            if pos_parts:
-                dict_pos = "；".join(pos_parts)
+                    raw_pos = str(block[0] or "").strip().lower()
+                    pos = _POS_ABBR_MAP.get(raw_pos, (raw_pos + ".") if raw_pos else "")
+                    tran = "，".join(str(w) for w in block[1][:4])
+                    if tran:
+                        senses.append({"pos": pos, "tran": tran})
+            if senses:
+                dict_pos = "；".join(f"{s['pos']} {s['tran']}".strip() for s in senses)
     except Exception:
         pass
 
-    # Engine 2 (Fallback): Google clients5 dict-chrome-ex (only if Engine 1 failed)
     if not trans_sent:
         try:
             u2 = (
@@ -576,45 +779,97 @@ def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
                 + urllib.parse.quote(q_clean)
             )
             req2 = urllib.request.Request(u2, headers={"User-Agent": ua})
-            with urllib.request.urlopen(req2, timeout=3.0) as r2:
+            with urllib.request.urlopen(req2, timeout=2.8) as r2:
                 d2 = json.loads(r2.read().decode("utf-8"))
-                if isinstance(d2, list) and d2:
-                    if isinstance(d2[0], str):
-                        trans_sent = "".join(str(x) for x in d2)
-                    elif isinstance(d2[0], list):
-                        trans_sent = "".join(str(x[0]) for x in d2 if x)
-                elif isinstance(d2, dict):
-                    sentences = d2.get("sentences") or []
-                    trans_sent = "".join(s.get("trans", "") for s in sentences if isinstance(s, dict))
+            if isinstance(d2, list) and d2:
+                if isinstance(d2[0], str):
+                    trans_sent = "".join(str(x) for x in d2).strip()
+                elif isinstance(d2[0], list):
+                    trans_sent = "".join(str(x[0]) for x in d2 if x).strip()
+            elif isinstance(d2, dict):
+                sentences = d2.get("sentences") or []
+                trans_sent = "".join(s.get("trans", "") for s in sentences if isinstance(s, dict)).strip()
         except Exception:
             pass
 
-    # Engine 3: Youdao jsonapi_s (ONLY when Google failed, OR short single word still missing POS definitions)
-    if (not trans_sent) or (is_short_word and not dict_pos):
+    return {"trans": trans_sent, "dict": dict_pos, "senses": senses}
+
+
+@lru_cache(maxsize=8192)
+def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
+    tokens = q_clean.split()
+    is_single_word = (len(tokens) == 1 and bool(re.match(r"^[A-Za-z][A-Za-z'\-]{0,36}$", q_clean)))
+    is_short_phrase = (2 <= len(tokens) <= 3 and len(q_clean) <= 36 and bool(re.match(r"^[A-Za-z0-9'\- ]+$", q_clean)))
+
+    # 1. 单词查词：优先走有道权威英汉词典（带音标、考纲标签、精准分词性释义，严格校验返回词头防串词）
+    if is_single_word:
+        yd = _query_youdao_dict(q_clean, strict_exact=True)
+        if yd:
+            return {
+                "ok": True,
+                "mode": "word",
+                "engine": "youdao",
+                "headword": yd["headword"],
+                "phonetic": yd["phonetic"],
+                "exams": yd["exams"],
+                "senses": yd["senses"],
+                "phrases": yd["phrases"],
+                "wfs": yd["wfs"],
+                "trans": yd["trans"],
+                "dict": yd["dict"],
+            }
+        gg = _query_google_gtx(q_clean, is_single_word=True)
+        if gg["trans"] or gg["senses"]:
+            senses = gg["senses"] or [{"pos": "", "tran": gg["trans"]}]
+            return {
+                "ok": True,
+                "mode": "word",
+                "engine": "google",
+                "headword": q_clean,
+                "phonetic": "",
+                "exams": [],
+                "senses": senses,
+                "phrases": [],
+                "wfs": [],
+                "trans": gg["trans"] or senses[0]["tran"],
+                "dict": gg["dict"] or gg["trans"],
+            }
+        raise ValueError("All dictionary engines returned empty")
+
+    # 2. 2–3 词短语/固定搭配：并行查 Google 流畅译文 + 有道固定词组词条（严格校验词头）
+    if is_short_phrase:
+        f_gg = _TRANS_POOL.submit(_query_google_gtx, q_clean, False)
+        f_yd = _TRANS_POOL.submit(_query_youdao_dict, q_clean, False)
+        gg = f_gg.result()
+        yd = f_yd.result()
+        trans_sent = gg["trans"] or (yd["trans"] if yd else "")
+        senses = yd["senses"] if yd else []
+        if trans_sent or senses:
+            return {
+                "ok": True,
+                "mode": "phrase",
+                "engine": "google+youdao" if (gg["trans"] and yd) else ("youdao" if yd else "google"),
+                "headword": yd["headword"] if yd else q_clean,
+                "phonetic": yd["phonetic"] if yd else "",
+                "exams": yd["exams"] if yd else [],
+                "senses": senses,
+                "phrases": [],
+                "wfs": [],
+                "trans": trans_sent or senses[0]["tran"],
+                "dict": yd["dict"] if yd else "",
+            }
+
+    # 3. 4 词及以上短语/长难句：走 Google 神经网络翻译（自然流畅），仅失败时兜底有道 fanyi
+    gg = _query_google_gtx(q_clean, is_single_word=False)
+    trans_sent = gg["trans"]
+    if not trans_sent:
         try:
-            u3 = (
-                "https://dict.youdao.com/jsonapi_s?doctype=json&jsonversion=4&q="
-                + urllib.parse.quote(q_clean)
-            )
-            req3 = urllib.request.Request(u3, headers={"User-Agent": ua})
-            with urllib.request.urlopen(req3, timeout=2.5) as r3:
+            ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
+            u3 = "https://dict.youdao.com/jsonapi_s?doctype=json&jsonversion=4&q=" + urllib.parse.quote(q_clean)
+            with urllib.request.urlopen(urllib.request.Request(u3, headers={"User-Agent": ua}), timeout=2.5) as r3:
                 d3 = json.loads(r3.read().decode("utf-8"))
-                if not trans_sent and isinstance(d3.get("fanyi"), dict):
-                    trans_sent = d3["fanyi"].get("tran") or ""
-                ec_words = ((d3.get("ec") or {}).get("word") or [])
-                if isinstance(ec_words, dict):
-                    ec_words = [ec_words]
-                if ec_words and isinstance(ec_words[0], dict):
-                    trs = ec_words[0].get("trs") or []
-                    pos_list = []
-                    for t_item in trs[:4]:
-                        if isinstance(t_item, dict) and t_item.get("tran"):
-                            pos_prefix = (t_item.get("pos") + " ") if t_item.get("pos") else ""
-                            pos_list.append(pos_prefix + t_item["tran"])
-                    if pos_list:
-                        dict_pos = "；".join(pos_list)
-                        if not trans_sent:
-                            trans_sent = pos_list[0]
+            if isinstance(d3.get("fanyi"), dict):
+                trans_sent = (d3["fanyi"].get("tran") or "").strip()
         except Exception:
             pass
 
@@ -623,18 +878,27 @@ def _cached_google_translate(q_clean: str) -> Dict[str, Any]:
 
     return {
         "ok": True,
+        "mode": "sentence",
+        "engine": "google",
+        "headword": "",
+        "phonetic": "",
+        "exams": [],
+        "senses": [],
+        "phrases": [],
+        "wfs": [],
         "trans": trans_sent,
-        "dict": dict_pos,
+        "dict": "",
     }
 
 
 @app.get("/api/cet/translate")
-def translate_proxy(q: str = ""):
-    q_clean = (q or "").strip()[:1200]
+def translate_proxy(q: str = "", v: str = ""):
+    q_clean = re.sub(r"\s+", " ", (q or "").strip())[:1200]
     if not q_clean:
         return JSONResponse(content={"ok": False, "trans": "", "dict": ""}, headers={"Cache-Control": "no-store"})
     try:
-        res = _cached_google_translate(q_clean)
+        cache_q = q_clean.lower() if (len(q_clean.split()) == 1 and not q_clean.isupper()) else q_clean
+        res = _cached_google_translate(cache_q)
         return JSONResponse(content=res, headers={"Cache-Control": "public, max-age=86400"})
     except Exception as e:
         return JSONResponse(content={"ok": False, "trans": "", "dict": "", "error": str(e)}, headers={"Cache-Control": "no-store"})
